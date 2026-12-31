@@ -36,14 +36,27 @@ struct PostGrid: View {
     }
 }
 
+// Resolve widths in the actual parent, including when a profile is inset.
+// An incomplete final row never creates placeholder views.
+struct SquareGrid<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        let column = GridItem(.flexible(minimum: 0), spacing: AlbumGridLayout.spacing)
+        LazyVGrid(columns: Array(repeating: column, count: AlbumGridLayout.columns),
+                  alignment: .leading, spacing: AlbumGridLayout.spacing) {
+            content()
+        }
+    }
+}
+
 @MainActor
 struct WorksGrid: View {
     let posts: [Post]
     let trigger: PageTrigger
-    private let columns = Array(repeating: GridItem(.flexible(minimum: 0), spacing: 2), count: 3)
 
     var body: some View {
-        LazyVGrid(columns: columns, spacing: 2) {
+        SquareGrid {
             ForEach(posts) { post in
                 PostTile(post: post, square: true)
                     .onAppear { trigger.appeared(post.id) }
@@ -74,24 +87,39 @@ private struct PostTile: View {
 }
 
 struct MediaBadge: View {
-    let post: Post
+    private let kind: MediaKind
+    private let count: Int
+    private let duration: Double
+
+    init(post: Post) {
+        kind = post.kinds.contains(.video) ? .video : post.kind
+        count = post.count
+        duration = post.duration
+    }
+
+    init(item: Media) {
+        kind = item.kind
+        count = 1
+        duration = item.duration
+    }
 
     var body: some View {
-        if post.count > 1 || post.kind != .image {
+        if count > 1 || kind != .image {
             HStack(spacing: 4) {
-                if post.kinds.contains(.video) {
+                if kind == .video {
                     Image(systemName: "play.fill")
-                } else if post.kind == .audio {
+                } else if kind == .audio {
                     Image(systemName: "waveform")
                 }
-                if post.count > 1 {
+                if count > 1 {
                     Image(systemName: "square.on.square.fill")
-                    Text(String(post.count))
-                } else if post.duration > 0 {
-                    Text(post.duration.playbackTime)
+                    Text(String(count))
+                } else if duration > 0 {
+                    Text(duration.playbackTime)
                 }
             }
             .font(.caption2.weight(.semibold))
+            .lineLimit(1).minimumScaleFactor(0.7)
             .foregroundStyle(.white).padding(5)
             .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 6))
         }

@@ -32,8 +32,9 @@ struct Comment: Identifiable, Codable {
     let groupKey: String
     let text: String
     let created: Int
+    let replyToID: String?
 
-    enum CodingKeys: String, CodingKey { case id, groupKey = "group_key", text, created }
+    enum CodingKeys: String, CodingKey { case id, groupKey = "group_key", text, created, replyToID }
 }
 
 extension Comment {
@@ -43,6 +44,7 @@ extension Comment {
         groupKey = try c.decode(String.self, forKey: .groupKey)
         text = c.string(.text) ?? ""
         created = c.integer(.created) ?? 0
+        replyToID = c.string(.replyToID)
     }
 }
 

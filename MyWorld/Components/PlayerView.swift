@@ -1,30 +1,113 @@
 import AVFoundation
 import Combine
+import CoreImage
+import Observation
 import SwiftUI
+
+// The player and its time observers belong to PlayerView throughout the transition.
+@MainActor
+@Observable
+final class VideoSource {
+    private var mediaID: Int?
+    private var display: VideoDisplay?
+    private(set) var displaySize: CGSize?
+
+    func display(for id: Int) -> VideoDisplay? {
+        id == mediaID ? display : nil
+    }
+
+    func attach(_ player: AVPlayer, for id: Int) {
+        if mediaID == id, display?.player === player { return }
+        display = VideoDisplay(player: player)
+        mediaID = id
+        displaySize = nil
+    }
+
+    func updateSize(from owner: AVPlayer, size: CGSize) {
+        guard display?.player === owner, size.width > 0, size.height > 0,
+              size.width.isFinite, size.height.isFinite, size != displaySize else { return }
+        displaySize = size
+    }
+
+    func detach(_ owner: AVPlayer) {
+        guard display?.player === owner else { return }
+        display = nil
+        mediaID = nil
+        displaySize = nil
+    }
+}
 
 private final class PlayerSurface: UIView {
     override class var layerClass: AnyClass { AVPlayerLayer.self }
     var videoLayer: AVPlayerLayer? { layer as? AVPlayerLayer }
 }
 
-private struct VideoSurface: UIViewRepresentable {
+// Move one layer-backed view between two empty hosts. Updates from the underlying
+// feed (including a comment count change) must never steal it back from the card.
+@MainActor
+final class VideoDisplay {
     let player: AVPlayer
-    let fillsFrame: Bool
+    private let surface = PlayerSurface()
+    private weak var original: UIView?
+    private weak var card: UIView?
 
-    func makeUIView(context: Context) -> PlayerSurface {
-        let view = PlayerSurface()
-        view.videoLayer?.videoGravity = fillsFrame ? .resizeAspectFill : .resizeAspect
-        view.videoLayer?.player = player
-        return view
+    init(player: AVPlayer) {
+        self.player = player
+        surface.isOpaque = false
+        surface.isUserInteractionEnabled = false
+        surface.backgroundColor = .clear
+        surface.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        surface.videoLayer?.videoGravity = .resizeAspect
+        surface.videoLayer?.player = player
     }
 
-    func updateUIView(_ view: PlayerSurface, context: Context) {
-        view.videoLayer?.videoGravity = fillsFrame ? .resizeAspectFill : .resizeAspect
-        view.videoLayer?.player = player
+    func mount(in host: UIView, isCard: Bool) {
+        if isCard { card = host } else { original = host }
+        moveSurface()
     }
 
-    static func dismantleUIView(_ view: PlayerSurface, coordinator: ()) {
-        view.videoLayer?.player = nil
+    func unmount(from host: UIView) {
+        if card === host { card = nil }
+        if original === host { original = nil }
+        moveSurface()
+    }
+
+    private func moveSurface() {
+        guard let host = card ?? original else {
+            surface.removeFromSuperview()
+            return
+        }
+        guard surface.superview !== host else { return }
+        host.addSubview(surface)
+        surface.frame = host.bounds
+    }
+}
+
+@MainActor
+struct VideoSurface: UIViewRepresentable {
+    let display: VideoDisplay
+    var isCard = false
+
+    final class Host: UIView {
+        var display: VideoDisplay?
+    }
+
+    func makeUIView(context: Context) -> Host {
+        let host = Host()
+        host.isUserInteractionEnabled = false
+        return host
+    }
+
+    func updateUIView(_ host: Host, context: Context) {
+        guard host.display !== display else { return }
+        host.display?.unmount(from: host)
+        host.display = display
+        display.mount(in: host, isCard: isCard)
+    }
+
+    static func dismantleUIView(_ host: Host, coordinator: ()) {
+        host.display?.unmount(from: host)
+        host.display = nil
     }
 }
 
@@ -34,6 +117,7 @@ struct PlayerView: View {
     @Environment(WorldStore.self) private var store
     let media: Media
     let mayPlay: Bool
+    let video: VideoSource
     var homeInsets: HomeInsets? = nil
     let doubleTap: () -> Void
     @State private var player: AVPlayer?
@@ -45,15 +129,22 @@ struct PlayerView: View {
     @State private var duration = 0.0
     @State private var stalled = false
     @State private var playbackID = 0
+    @State private var frameOutput: AVPlayerItemVideoOutput?
+    @State private var backdrop: UIImage?
+    private static let context = CIContext()
     private let clock = Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()
 
     var body: some View {
         ZStack {
             if media.kind == .video {
-                if let player {
-                    VideoSurface(player: player, fillsFrame: homeInsets != nil)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .clipped()
+                if let backdrop { BlurredImage(bitmap: backdrop) }
+                if let display = video.display(for: media.id) {
+                    GeometryReader { proxy in
+                        let frame = MediaLayout.foreground(video.displaySize, in: proxy.size, insets: homeInsets)
+                        VideoSurface(display: display)
+                            .frame(width: frame.width, height: frame.height)
+                            .position(x: frame.midX, y: frame.midY)
+                    }
                 }
             } else {
                 VStack(spacing: 14) {
@@ -65,7 +156,7 @@ struct PlayerView: View {
                 .offset(y: -90)
             }
             Color.clear.contentShape(Rectangle())
-                .gesture(TapGesture(count: 2).exclusively(before: TapGesture())
+                .simultaneousGesture(TapGesture(count: 2).exclusively(before: TapGesture())
                     .onEnded { gesture in
                         switch gesture {
                         case .first: doubleTap()
@@ -162,8 +253,15 @@ struct PlayerView: View {
             try audio.setCategory(.playback, mode: .moviePlayback)
             try audio.setActive(true)
             let item = AVPlayerItem(asset: try store.client.asset(for: media.id))
+            if media.kind == .video, homeInsets != nil, !media.hasThumb {
+                // Sample the existing stream once. No second asset or network request.
+                let output = AVPlayerItemVideoOutput(pixelBufferAttributes: nil)
+                item.add(output)
+                frameOutput = output
+            }
             let player = AVPlayer(playerItem: item)
             self.player = player
+            if media.kind == .video { video.attach(player, for: media.id) }
             player.isMuted = false
             player.play()
         } catch {
@@ -172,6 +270,9 @@ struct PlayerView: View {
     }
 
     private func stop() {
+        if let player { video.detach(player) }
+        frameOutput = nil
+        backdrop = nil
         player?.pause()
         player?.replaceCurrentItem(with: nil)
         player = nil
@@ -198,6 +299,10 @@ struct PlayerView: View {
         guard mayPlay else { return }
         let playing = player.timeControlStatus == .playing
         waiting = !playing && !paused
+        if media.kind == .video {
+            video.updateSize(from: player, size: item.presentationSize)
+            if let frameOutput { captureBackdrop(item, output: frameOutput) }
+        }
         if playing && !recorded {
             recorded = true
             store.change { $0.recordPlay(media.id) }
@@ -206,6 +311,20 @@ struct PlayerView: View {
         if total.isFinite, total > 0 { duration = total }
         let current = item.currentTime().seconds
         if current.isFinite { position = max(0, current) }
+    }
+
+    private func captureBackdrop(_ item: AVPlayerItem, output: AVPlayerItemVideoOutput) {
+        let time = item.currentTime()
+        guard output.hasNewPixelBuffer(forItemTime: time),
+              let buffer = output.copyPixelBuffer(forItemTime: time, itemTimeForDisplay: nil) else { return }
+        let frame = CIImage(cvPixelBuffer: buffer)
+        let scale = min(1, 416 / max(1, max(frame.extent.width, frame.extent.height)))
+        let reduced = frame.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        if let image = Self.context.createCGImage(reduced, from: reduced.extent) {
+            backdrop = UIImage(cgImage: image)
+        }
+        item.remove(output)
+        frameOutput = nil
     }
 
     private func fail() {

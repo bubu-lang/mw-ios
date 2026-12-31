@@ -103,7 +103,12 @@ def check_project():
     for name, key in targets.items():
         target = objects[key]
         phases = [objects[p] for p in target["buildPhases"]]
-        settings(target)
+        configs = settings(target)
+        if name == "MyWorld":
+            for config in configs:
+                require(config["GENERATE_INFOPLIST_FILE"] == "YES", "Generated Info.plist")
+                require(config.get("INFOPLIST_KEY_ITSAppUsesNonExemptEncryption") == "NO",
+                        "Missing app export compliance setting")
         for phase_type in ("Sources", "Resources"):
             phase, = [p for p in phases if p["isa"] == "PBX" + phase_type + "BuildPhase"]
             actual = [paths[objects[build]["fileRef"]] for build in phase["files"]]
@@ -182,20 +187,20 @@ def swift_code(text, path):
 # SDK names and generic parameters used here. This is an identifier lint, not a type checker.
 EXTERNAL = set("""
 AVAudioSession AVFoundation AVPlayer AVPlayerItem AVPlayerItemDidPlayToEndTime
-AVPlayerItemFailedToPlayToEndTime AVPlayerItemNewErrorLogEntry AVPlayerLayer AVURLAsset
+AVPlayerItemFailedToPlayToEndTime AVPlayerItemNewErrorLogEntry AVPlayerItemVideoOutput AVPlayerLayer AVURLAsset
 AVURLAssetHTTPCookiesKey Any AnyClass AnyLayout App Array Bindable Binding Bool Bundle Button CFData
 CFDictionary CFString CFTypeRef CGFloat CGImageSourceCreateThumbnailAtIndex CGImageSourceCreateWithData
-CGRect CGSize CMTime Calendar Capsule CaseIterable Circle Codable CodingKey Color Combine Content
+CGAffineTransform CGRect CGSize CIContext CIImage CMTime Calendar Capsule CaseIterable Circle Codable CodingKey Color Combine Content CoreImage
 ContentMode ContentUnavailableView Context Data Date Decodable Decoder DecodingError Dictionary Divider
 Double DragGesture Encodable Environment Equatable Error FileManager FocusState ForEach Form Foundation
-GeometryReader GestureState GridItem Group HStack HStackLayout HTTPCookie HTTPURLResponse Hashable Identifiable Image
+GeometryReader Gesture GestureState GridItem Group HStack HStackLayout HTTPCookie HTTPURLResponse Hashable Identifiable Image
 ImageIO Int Int64 JSONDecoder JSONEncoder Key KeyedDecodingContainer Label LazyHStack LazyVGrid LazyVStack
 LinearGradient MainActor Menu MyWorld NSCache NSObject NSString NavigationLink NavigationStack Notification
 NotificationCenter Observable Observation Optional Picker ProgressView ProposedViewSize Rectangle
-RoundedRectangle RunLoop Scene ScrollView ScrollViewReader SecItemAdd SecItemCopyMatching SecItemDelete
+Range RoundedRectangle RunLoop Scene ScrollView ScrollViewReader SecItemAdd SecItemCopyMatching SecItemDelete
 SecItemUpdate Section SecureField Security Self Sendable Set Spacer State String SwiftUI TabView TapGesture Task
 Text TextField Timer ToolbarItem UIColor UIImage UIImageView UIKit UIScrollView UIScrollViewDelegate
-UITapGestureRecognizer UIView UIViewRepresentable UInt64 URL URLError URLProtocol URLRequest URLSession URLSessionConfiguration
+UITapGestureRecognizer UIView UIViewRepresentable UInt64 UnevenRoundedRectangle URL URLError URLProtocol URLRequest URLSession URLSessionConfiguration
 URLSessionTask URLSessionTaskDelegate UUID VStack VStackLayout Value View ViewBuilder Void WindowGroup
 XCTAssertEqual XCTAssertNil XCTAssertThrowsError XCTAssertTrue XCTUnwrap XCTFail XCTest XCTestCase ZStack
 """.split())
@@ -204,16 +209,22 @@ XCTAssertEqual XCTAssertNil XCTAssertThrowsError XCTAssertTrue XCTUnwrap XCTFail
 def check_swift(paths):
     texts = {p: p.read_text() for p in paths}
     code = {p: swift_code(text, p) for p, text in texts.items()}
+    app_code = "\n".join(source for path, source in code.items() if path.parts[0] == "MyWorld")
     all_code = "\n".join(code.values())
-    types = set(re.findall(r"\b(?:struct|class|actor|enum|protocol|typealias)\s+([A-Z]\w*)", all_code))
-    unknown = set(re.findall(r"\b[A-Z]\w*", all_code)) - types - EXTERNAL
-    require(not unknown, "Unknown type-like identifiers " + ", ".join(sorted(unknown)))
+    # A declaration or route reference in a test cannot satisfy the application target.
+    declarations = re.compile(r"\b(?:struct|class|actor|enum|protocol|typealias)\s+([A-Z]\w*)")
+    app_types = set(declarations.findall(app_code))
+    types = set(declarations.findall(all_code))
+    for path, source in code.items():
+        visible = app_types if path.parts[0] == "MyWorld" else types
+        unknown = set(re.findall(r"\b[A-Z]\w*", source)) - visible - EXTERNAL
+        require(not unknown, f"{path}: unknown type-like identifiers " + ", ".join(sorted(unknown)))
     require(all_code.count("@main") == 1, "Need a single application entry")
     tabs = code[Path("MyWorld/Views/WorldTabs.swift")]
     require(tabs.count(".tabItem") == 5, "Tab count")
     cases = set(re.findall(r"case (\w+)", tabs.split("enum Route:")[1].split("}")[0]))
     destinations = set(re.findall(r"case \.(\w+)", tabs.split("switch route")[1]))
-    links = set(re.findall(r"\bRoute\.(\w+)", all_code)) - {"self"}
+    links = set(re.findall(r"\bRoute\.(\w+)", app_code)) - {"self"}
     require(cases == destinations == links, "Route mismatch or unreachable destination")
     require(not re.search(r"\b(?:print|debugPrint|NSLog|UserDefaults|dump)\b", all_code), "Logging or defaults")
     for path, source in texts.items():

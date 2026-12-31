@@ -7,6 +7,8 @@ struct RemoteImage: View {
     var mode: ContentMode = .fit
     var zoomable = false
     var decorative = false
+    var blurredBackdrop = false
+    var homeInsets: HomeInsets?
     var onImageSize: ((CGSize) -> Void)?
     @State private var bitmap: UIImage?
     @State private var failed = false
@@ -21,11 +23,19 @@ struct RemoteImage: View {
         GeometryReader { proxy in
             ZStack {
                 if let bitmap {
+                    if blurredBackdrop {
+                        BlurredImage(bitmap: bitmap)
+                    }
                     if zoomable {
                         ZoomImage(image: bitmap)
+                    } else if mode == .fit {
+                        let frame = MediaLayout.foreground(bitmap.size, in: proxy.size, insets: homeInsets)
+                        Image(uiImage: bitmap).resizable()
+                            .frame(width: frame.width, height: frame.height)
+                            .position(x: frame.midX, y: frame.midY)
                     } else {
                         Image(uiImage: bitmap)
-                            .resizable().aspectRatio(contentMode: mode)
+                            .resizable().scaledToFill()
                             .frame(width: proxy.size.width, height: proxy.size.height)
                     }
                 } else if failed && !decorative {
@@ -76,18 +86,39 @@ struct RemoteImage: View {
     }
 }
 
-@MainActor
-struct MediaBackdrop: View {
-    let media: Media
-    var usePhoto = false
+private extension View {
+    func softenedBackdrop() -> some View {
+        clipped()
+            .blur(radius: 28, opaque: true)
+            .saturation(0.72)
+            .opacity(0.34)
+    }
+}
+
+struct BlurredImage: View {
+    let bitmap: UIImage
 
     var body: some View {
         Color.black.overlay {
-            if media.kind == .image || media.hasThumb {
-                RemoteImage(source: usePhoto ? .photo(media.id) : .thumbnail(media.id, .medium),
+            Color.clear.overlay { Image(uiImage: bitmap).resizable().scaledToFill() }
+                .softenedBackdrop()
+        }
+        .clipped()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+@MainActor
+struct MediaBackdrop: View {
+    let media: Media
+
+    var body: some View {
+        Color.black.overlay {
+            if media.hasThumb {
+                RemoteImage(source: .thumbnail(media.id, .medium),
                             mode: .fill, decorative: true)
-                    .blur(radius: 28, opaque: true)
-                    .opacity(0.52)
+                    .softenedBackdrop()
             } else {
                 LinearGradient(colors: [.ocean.opacity(0.5), .black], startPoint: .top, endPoint: .bottom)
             }

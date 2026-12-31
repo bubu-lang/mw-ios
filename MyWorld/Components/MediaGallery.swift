@@ -1,15 +1,10 @@
 import SwiftUI
 
-struct HomeInsets {
-    let top: CGFloat
-    let bottom: CGFloat
-    let leading: CGFloat
-    let trailing: CGFloat
-
+extension HomeInsets {
     // Render below playback controls so the progress line stays bright.
     var shade: some View {
-        LinearGradient(colors: [.clear, .black.opacity(0.74)], startPoint: .top, endPoint: .bottom)
-            .frame(height: 260 + bottom)
+        LinearGradient(colors: [.clear, .black.opacity(0.62)], startPoint: .top, endPoint: .bottom)
+            .frame(height: 222 + bottom)
             .allowsHitTesting(false)
     }
 }
@@ -19,36 +14,24 @@ struct MediaGallery: View {
     @Environment(\.scenePhase) private var scenePhase
     let post: Post
     let active: Bool
-    let allowPlayback: Bool
-    let zoomable: Bool
-    let homeInsets: HomeInsets?
-    let selectionChanged: ((Int) -> Void)?
+    let video: VideoSource
+    @Binding var selectedID: Int?
+    var allowPlayback = true
+    var zoomable = false
+    var homeInsets: HomeInsets?
     let doubleTap: () -> Void
-    @State private var selectedID: Int
-
-    init(post: Post, active: Bool, allowPlayback: Bool = true, zoomable: Bool = false,
-         initialMessageID: Int? = nil, homeInsets: HomeInsets? = nil, selectionChanged: ((Int) -> Void)? = nil,
-         doubleTap: @escaping () -> Void = {}) {
-        self.post = post
-        self.active = active
-        self.allowPlayback = allowPlayback
-        self.zoomable = zoomable
-        self.homeInsets = homeInsets
-        self.selectionChanged = selectionChanged
-        self.doubleTap = doubleTap
-        let start = post.items.first { $0.id == initialMessageID } ?? post.cover
-        _selectedID = State(initialValue: start.id)
-    }
 
     var body: some View {
         Group {
             if post.count == 1 {
                 slide(post.cover, current: true)
             } else {
-                let page = post.items.firstIndex { $0.id == selectedID } ?? 0
-                TabView(selection: $selectedID) {
+                let current = post.media(withID: selectedID).id
+                let page = post.items.firstIndex { $0.id == current } ?? 0
+                TabView(selection: Binding<Int>(get: { post.media(withID: selectedID).id },
+                                                set: { selectedID = $0 })) {
                     ForEach(post.items) { item in
-                        slide(item, current: item.id == selectedID).tag(item.id)
+                        slide(item, current: item.id == current).tag(item.id)
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
@@ -65,9 +48,8 @@ struct MediaGallery: View {
         }
         .background(.black)
         .clipped()
-        .onChange(of: selectedID) { _, id in selectionChanged?(id) }
         .onChange(of: post.items.map(\.id)) { _, ids in
-            if !ids.contains(selectedID) { selectedID = post.messageID }
+            if let selectedID, !ids.contains(selectedID) { self.selectedID = nil }
         }
     }
 
@@ -75,22 +57,23 @@ struct MediaGallery: View {
     private func slide(_ item: Media, current: Bool) -> some View {
         let focused = active && current
         ZStack(alignment: .bottom) {
-            MediaBackdrop(media: item, usePhoto: focused && item.kind == .image && !item.hasThumb)
+            if item.kind != .image { MediaBackdrop(media: item) }
             if !focused {
                 if item.kind == .image || item.hasThumb {
-                    RemoteImage(source: .thumbnail(item.id, .large),
-                                mode: item.kind == .video && homeInsets != nil ? .fill : .fit)
+                    RemoteImage(source: .thumbnail(item.id, .large), mode: .fit,
+                                blurredBackdrop: item.kind == .image, homeInsets: homeInsets)
                 }
             } else if item.kind == .image {
                 if zoomable {
-                    RemoteImage(source: .photo(item.id), zoomable: true)
+                    RemoteImage(source: .photo(item.id), zoomable: true, blurredBackdrop: true)
                 } else {
-                    RemoteImage(source: .photo(item.id), mode: .fit)
+                    RemoteImage(source: .photo(item.id), mode: .fit, blurredBackdrop: true,
+                                homeInsets: homeInsets)
                         .contentShape(Rectangle())
-                        .onTapGesture(count: 2, perform: doubleTap)
+                        .simultaneousGesture(TapGesture(count: 2).onEnded { _ in doubleTap() })
                 }
             } else {
-                PlayerView(media: item, mayPlay: allowPlayback && scenePhase == .active,
+                PlayerView(media: item, mayPlay: allowPlayback && scenePhase == .active, video: video,
                            homeInsets: homeInsets,
                            doubleTap: doubleTap).id(item.id)
             }

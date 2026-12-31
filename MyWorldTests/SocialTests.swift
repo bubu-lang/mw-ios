@@ -135,6 +135,86 @@ final class SocialTests: XCTestCase {
         XCTAssertEqual(catalog.postsByKey["m7"]?.applying(state).commentCount, 1)
     }
 
+    func testCommentOrderToggleUsesLocalLikesThenNewestFirst() throws {
+        var state = SocialState(seed: try socialSeed())
+        state.addComment("Later", to: "m7")
+        state.toggleCommentLike("1")
+        var order = CommentOrder.hottest
+        XCTAssertEqual(order.rawValue, "为你精选")
+        XCTAssertEqual(state.comments(for: "m7", order: order).map(\.text), ["Hello", "Later"])
+        order = order.toggled
+        XCTAssertEqual(order.rawValue, "最新")
+        XCTAssertEqual(state.comments(for: "m7", order: order).map(\.text), ["Later", "Hello"])
+        order = order.toggled
+        XCTAssertEqual(order, .hottest)
+        state.toggleCommentLike("1")
+        XCTAssertEqual(state.comments(for: "m7", order: order).map(\.text), ["Later", "Hello"])
+    }
+
+    func testQuickReactionsSendOneCommentEachAndResetTheDraft() throws {
+        var state = SocialState()
+        var draft = CommentDraft()
+        XCTAssertEqual(CommentDraft.reactions, ["❤️", "🙌", "🔥", "👏", "🥲", "😍", "😮", "😂"])
+        for emoji in CommentDraft.reactions {
+            draft.text = "unsent"
+            draft.send(to: "m7", reaction: emoji, in: &state)
+            XCTAssertTrue(!draft.canSend)
+            XCTAssertEqual(draft.text, "")
+            XCTAssertEqual(draft.order, .newest)
+            XCTAssertEqual(draft.sentID, state.comments["m7"]?.last?.id)
+            XCTAssertEqual(state.comments(for: "m7", order: draft.order).first?.text, emoji)
+        }
+        draft.send(to: "m7", reaction: "invalid", in: &state)
+        let saved = try XCTUnwrap(state.comments["m7"])
+        XCTAssertEqual(saved.map(\.text), CommentDraft.reactions)
+        XCTAssertEqual(Set(saved.map(\.id)).count, 8)
+        XCTAssertEqual(state.comments.keys.count, 1)
+    }
+
+    func testScrollTargetIsSentCommentEvenWhenAnImportedDateIsAhead() throws {
+        let packet = try Fixtures.packet("""
+        {"social":{"comments":[{"id":"imported","group_key":"m7","text":"Later","created":4102444800}]}}
+        """)
+        var state = SocialState(seed: packet.social)
+        var draft = CommentDraft()
+        draft.text = "Current"
+        draft.send(to: "m7", in: &state)
+        let sent = try XCTUnwrap(draft.sentID)
+        let sorted = state.comments(for: "m7", order: draft.order)
+        XCTAssertEqual(sorted.map(\.id), ["imported", sent])
+        XCTAssertEqual(sorted.first { $0.id == sent }?.text, "Current")
+        draft.send(to: "m7", in: &state)
+        XCTAssertEqual(draft.sentID, sent)
+        draft.send(to: "m7", reaction: "🔥", in: &state)
+        XCTAssertTrue(draft.sentID != sent)
+        XCTAssertEqual(state.comments["m7"]?.last?.id, draft.sentID)
+    }
+
+    func testCommentDraftRejectsWhitespaceAndPersistsReplyOnTheSamePost() throws {
+        var state = SocialState(seed: try socialSeed())
+        let parent = try XCTUnwrap(state.comments["m7"]?.first)
+        XCTAssertNil(parent.replyToID)
+        var draft = CommentDraft()
+        draft.text = "  \n"
+        draft.replyTo = parent
+        XCTAssertTrue(!draft.canSend)
+        draft.send(to: "m7", in: &state)
+        XCTAssertEqual(state.comments["m7"]?.count, 1)
+        draft.text = "   Reply  "
+        XCTAssertTrue(draft.canSend)
+        draft.send(to: "m7", in: &state)
+        XCTAssertNil(draft.replyTo)
+        XCTAssertTrue(draft.text.isEmpty)
+        let restored = try JSONDecoder().decode(SocialState.self, from: JSONEncoder().encode(state))
+        let reply = try XCTUnwrap(restored.comments(for: "m7", order: draft.order).first)
+        XCTAssertEqual(reply.text, "Reply")
+        XCTAssertEqual(reply.replyToID, parent.id)
+        state.addComment("Elsewhere", to: "m8", replyingTo: parent)
+        XCTAssertNil(state.comments["m8"]?.first?.replyToID)
+        state.deleteComment(parent)
+        XCTAssertEqual(state.comments["m7"]?.map(\.text), ["Reply"])
+    }
+
     func testConversationOrderingAndUnread() throws {
         var state = SocialState(seed: try socialSeed())
         XCTAssertEqual(state.conversations.map(\.id), [1, 2])
@@ -159,15 +239,19 @@ final class SocialTests: XCTestCase {
         }
         XCTAssertEqual(inbox().notificationUnread, 2)
         XCTAssertEqual(inbox().unread, 4)
+        XCTAssertEqual(DiscoverHeader(inbox: inbox()).unread, 4)
         state.markConversationRead(2)
         state.markConversationRead(2)
         XCTAssertEqual(inbox().conversations.map(\.unread), [1, 0])
         XCTAssertEqual(inbox().unread, 3)
+        XCTAssertEqual(DiscoverHeader(inbox: inbox()).unread, 3)
         state.markAllRead(in: catalog)
         XCTAssertEqual(inbox().notificationUnread, 0)
         XCTAssertEqual(inbox().unread, 1)
+        XCTAssertEqual(DiscoverHeader(inbox: inbox()).unread, 1)
         state.markConversationRead(1)
         XCTAssertEqual(inbox().unread, 0)
+        XCTAssertEqual(DiscoverHeader(inbox: inbox()).unread, 0)
     }
 
     func testNoticesStayReadUntilNextPost() throws {

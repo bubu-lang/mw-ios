@@ -1,7 +1,28 @@
 import Foundation
 
-enum CommentOrder: String, CaseIterable {
-    case newest = "最新", hottest = "最热", oldest = "最早"
+enum CommentOrder: String {
+    case hottest = "为你精选", newest = "最新", oldest = "最早"
+
+    var toggled: CommentOrder { self == .hottest ? .newest : .hottest }
+}
+
+struct CommentDraft {
+    static let reactions = ["❤️", "🙌", "🔥", "👏", "🥲", "😍", "😮", "😂"]
+    var text = ""
+    var replyTo: Comment?
+    var order = CommentOrder.hottest
+    private(set) var sentID: String?
+    var canSend: Bool { text.nonEmpty != nil }
+
+    mutating func send(to key: String, reaction: String? = nil, in social: inout SocialState) {
+        if let reaction, !Self.reactions.contains(reaction) { return }
+        guard let body = reaction ?? text.nonEmpty,
+              let id = social.addComment(body, to: key, replyingTo: replyTo) else { return }
+        sentID = id
+        text = ""
+        replyTo = nil
+        order = .newest
+    }
 }
 
 struct SocialState: Codable {
@@ -88,10 +109,13 @@ struct SocialState: Codable {
         customTitles[key] = title.nonEmpty
     }
 
-    mutating func addComment(_ text: String, to key: String) {
-        guard let body = text.nonEmpty else { return }
-        let comment = Comment(id: UUID().uuidString, groupKey: key, text: body, created: Self.now)
+    @discardableResult
+    mutating func addComment(_ text: String, to key: String, replyingTo parent: Comment? = nil) -> String? {
+        guard let body = text.nonEmpty else { return nil }
+        let comment = Comment(id: UUID().uuidString, groupKey: key, text: body, created: Self.now,
+                              replyToID: parent?.groupKey == key ? parent?.id : nil)
         comments[key, default: []].append(comment)
+        return comment.id
     }
 
     mutating func deleteComment(_ comment: Comment) {

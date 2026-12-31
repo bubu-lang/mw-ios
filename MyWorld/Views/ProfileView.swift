@@ -7,18 +7,17 @@ struct ProfileView: View {
     let topicID: Int
     @State private var activity = false
     @State private var playback = InlinePlayback()
-    @State private var comments: Post?
     @State private var editing = false
     @State private var signingOut = false
 
-    private var isMe: Bool { topicID == 0 }
+    private var isMe: Bool { topicID == Me.localID }
+    private var showsActivity: Bool { isMe || activity }
 
     var body: some View {
         Group {
-            if isMe {
-                myProfile(store.me)
-            } else if let user = store.user(topicID) {
-                accountProfile(user)
+            let user = store.user(topicID)
+            if isMe || user != nil {
+                profile(user: user)
             } else {
                 NoResults(title: "找不到这个账号", symbol: "person.crop.circle.badge.questionmark",
                           hint: "该账号可能已经从索引中移除。")
@@ -41,96 +40,55 @@ struct ProfileView: View {
             }
         }
         .sheet(isPresented: $editing) { EditProfileView(profile: store.social.profile) }
-        .commentsSheet($comments)
         .confirmationDialog("退出后需要重新输入令牌，本机资料和记录会保留。",
                             isPresented: $signingOut, titleVisibility: .visible) {
             Button("退出登录", role: .destructive) { session.disconnect() }
         }
     }
 
-    private func myProfile(_ me: Me) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                identity(handle: me.handle, bio: me.bio.nonEmpty ?? "还没有填写简介")
-                HStack(spacing: 0) {
-                    NavigationLink(value: Route.contacts(.following)) {
-                        stat("关注", me.followingCount)
-                    }.buttonStyle(.plain)
-                    stat("粉丝", me.followers)
-                    stat("获赞", me.likesReceived)
-                }
-                Button("编辑资料") { editing = true }
-                    .font(.subheadline.bold())
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(Color.surface, in: RoundedRectangle(cornerRadius: 10))
-                    .foregroundStyle(.primary)
-                Text("我的记录").font(.headline).padding(.top, 6)
-                VStack(spacing: 0) {
-                    record(.likes, icon: "heart", count: me.likes)
-                    Divider().padding(.leading, 56)
-                    record(.history, icon: "clock", count: me.history)
-                    Divider().padding(.leading, 56)
-                    record(.comments, icon: "bubble.left", count: me.comments)
-                }
-                .background(Color.surface, in: RoundedRectangle(cornerRadius: 16))
-            }
-            .padding(18)
-        }
-        .refreshable { await store.refresh() }
-    }
-
-    private func record(_ filter: CollectionFilter, icon: String, count: Int) -> some View {
-        NavigationLink(value: Route.collection(filter)) {
-            HStack(spacing: 12) {
-                Image(systemName: icon).font(.title3).frame(width: 28)
-                Text(filter.rawValue).font(.body.weight(.medium))
-                Spacer()
-                Text(String(count)).monospacedDigit().foregroundStyle(.secondary)
-                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, 16)
-            .frame(minHeight: 58)
-            .contentShape(Rectangle())
-        }.buttonStyle(.plain)
-    }
-
-    private func accountProfile(_ user: User) -> some View {
-        PagedFeed(query: FeedQuery(topic: user.id)) { posts, trigger in
+    private func profile(user: User?) -> some View {
+        // The local profile browses the library. Remote profiles stay scoped to their author.
+        let me = isMe ? store.me : nil
+        return PagedFeed(query: FeedQuery(topic: user?.id)) { posts, trigger in
             ScrollView {
                 LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
                     VStack(alignment: .leading, spacing: 16) {
-                        identity(handle: user.handle, bio: user.bio)
+                        identity(handle: user?.handle ?? me?.handle ?? "",
+                                 bio: user?.bio ?? me?.bio.nonEmpty ?? "还没有填写简介")
                         HStack(spacing: 0) {
-                            stat("关注", user.followingCount)
-                            stat("粉丝", user.followers)
-                            stat("获赞", store.catalog.likesReceived(by: user.id, social: store.social))
+                            if let me {
+                                NavigationLink(value: Route.contacts(.following)) {
+                                    stat("关注", me.followingCount)
+                                }.buttonStyle(.plain)
+                            } else {
+                                stat("关注", user?.followingCount ?? 0)
+                            }
+                            stat("粉丝", user?.followers ?? me?.followers ?? 0)
+                            stat("获赞", me?.likesReceived ?? store.catalog.likesReceived(by: topicID, social: store.social))
                         }
-                        HStack(spacing: 12) {
-                            FollowButton(topicID: user.id, expanded: true)
-                            NavigationLink(value: Route.chat(user.id)) {
-                                Label("私信", systemImage: "paperplane")
-                                    .font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 42)
-                                    .background(Color.surface, in: RoundedRectangle(cornerRadius: 10))
-                            }.buttonStyle(.plain)
-                        }
+                        profileActions
                     }
                     .padding(16)
                     Section {
-                        if posts.isEmpty {
+                        if showsActivity {
+                            TimelinePosts(posts: posts, trigger: trigger, playback: $playback,
+                                          playbackAllowed: showsActivity, linksToAccount: isMe)
+                        } else if posts.isEmpty {
                             NoResults()
-                        } else if activity {
-                            ForEach(posts) { post in
-                                TimelineRow(post: post, linksToAccount: false, playback: $playback,
-                                            playbackAllowed: activity && comments == nil) { comments = post }
-                                    .onAppear { trigger.appeared(post.id) }
-                            }
                         } else {
                             WorksGrid(posts: posts, trigger: trigger)
                         }
                     } header: {
                         HStack(spacing: 0) {
-                            tab("作品 \(user.posts)", icon: "square.grid.3x3", showsActivity: false)
+                            if let user {
+                                tab("作品 \(user.posts)", icon: "square.grid.3x3", showsActivity: false)
+                            }
                             tab("动态", icon: "rectangle.grid.1x2", showsActivity: true)
+                            if let me {
+                                record(.likes, title: "点赞", count: me.likes)
+                                record(.history, title: "历史", count: me.history)
+                                record(.comments, title: "评论", count: me.comments)
+                            }
                         }
                         .background(.background)
                         .overlay(alignment: .bottom) { Divider() }
@@ -140,12 +98,46 @@ struct ProfileView: View {
             .contentMargins(.horizontal, 0, for: .scrollContent)
             .refreshable { await store.refresh() }
         }
-        .id(user.id)
+        .id(topicID)
         .onDisappear { playback.stop() }
     }
 
+    @ViewBuilder
+    private var profileActions: some View {
+        if isMe {
+            Button("编辑资料") { editing = true }
+                .font(.subheadline.bold())
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(Color.surface, in: RoundedRectangle(cornerRadius: 10))
+                .foregroundStyle(.primary)
+        } else {
+            HStack(spacing: 12) {
+                FollowButton(topicID: topicID, expanded: true)
+                NavigationLink(value: Route.chat(topicID)) {
+                    Label("私信", systemImage: "paperplane")
+                        .font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 44)
+                        .background(Color.surface, in: RoundedRectangle(cornerRadius: 10))
+                }.buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func record(_ filter: CollectionFilter, title: String, count: Int) -> some View {
+        NavigationLink(value: Route.collection(filter)) {
+            HStack(spacing: 4) {
+                Text(title).font(.subheadline.weight(.semibold))
+                Text(String(count)).font(.caption.monospacedDigit())
+            }
+            .lineLimit(1).minimumScaleFactor(0.75)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
     private func tab(_ title: String, icon: String, showsActivity: Bool) -> some View {
-        let selected = activity == showsActivity
+        let selected = self.showsActivity == showsActivity
         return Button {
             guard !selected else { return }
             playback.stop()

@@ -19,7 +19,6 @@ struct InlinePlayback {
 struct TimelineViewPage: View {
     @Environment(WorldStore.self) private var store
     let selected: Bool
-    @State private var comments: Post?
     @State private var playback = InlinePlayback()
 
     var body: some View {
@@ -27,12 +26,8 @@ struct TimelineViewPage: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     recommendations
-                    if posts.isEmpty { NoResults() }
-                    ForEach(posts) { post in
-                        TimelineRow(post: post, playback: $playback,
-                                    playbackAllowed: selected && comments == nil) { comments = post }
-                            .onAppear { trigger.appeared(post.id) }
-                    }
+                    TimelinePosts(posts: posts, trigger: trigger, playback: $playback,
+                                  playbackAllowed: selected)
                 }
             }
             .contentMargins(.horizontal, 0, for: .scrollContent)
@@ -40,7 +35,6 @@ struct TimelineViewPage: View {
         }
         .navigationTitle("动态")
         .navigationBarTitleDisplayMode(.inline)
-        .commentsSheet($comments)
         .onChange(of: selected) { _, active in
             if !active { playback.stop() }
         }
@@ -81,13 +75,38 @@ struct TimelineViewPage: View {
     }
 }
 
+// The timeline and both profile variants share pagination, rows and media behavior.
 @MainActor
-struct TimelineRow: View {
-    let post: Post
-    var linksToAccount = true
+struct TimelinePosts: View {
+    let posts: [Post]
+    let trigger: PageTrigger
     @Binding var playback: InlinePlayback
     let playbackAllowed: Bool
-    let comment: () -> Void
+    var linksToAccount = true
+
+    var body: some View {
+        if posts.isEmpty { NoResults() }
+        ForEach(posts) { post in
+            TimelineRow(post: post, linksToAccount: linksToAccount,
+                        playback: $playback, playbackAllowed: playbackAllowed)
+                .onAppear { trigger.appeared(post.id) }
+        }
+    }
+}
+
+@MainActor
+private struct TimelineRow: View {
+    @Environment(CommentPresentation.self) private var comments
+    let post: Post
+    let linksToAccount: Bool
+    @Binding var playback: InlinePlayback
+    let playbackAllowed: Bool
+    @State private var video = VideoSource()
+
+    private func comment() {
+        if playback.mediaID != post.messageID { playback.stop() }
+        comments.show(post, video: video, previewWidth: post.count == 1 ? .large : .medium)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -108,8 +127,12 @@ struct TimelineRow: View {
             }
             .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 6)
 
-            TimelineMedia(post: post, playback: $playback, playbackAllowed: playbackAllowed)
-                .containerRelativeFrame(.horizontal)
+            if post.count > 1 {
+                AlbumGrid(post: post)
+            } else {
+                SingleMedia(post: post, playback: $playback, playbackAllowed: playbackAllowed, video: video)
+                    .containerRelativeFrame(.horizontal)
+            }
 
             VStack(alignment: .leading, spacing: 6) {
                 PostActions(post: post, comment: comment)
@@ -150,114 +173,101 @@ struct TimelineRow: View {
     }
 }
 
-struct TimelinePreview {
-    let ratio: CGFloat
-    let cropped: Bool
+struct AlbumTile: Identifiable {
+    let media: Media
+    let route: Route
+    let extra: Int
+    var id: Int { media.id }
 
-    // Prefer the archive dimensions. For older rows without dimensions use
-    // the decoded image rather than assuming the original was square.
-    init(media: Media, imageSize: CGSize? = nil) {
-        let natural: CGFloat
-        if (media.width <= 0 || media.height <= 0),
-           let imageSize, imageSize.width > 0, imageSize.height > 0 {
-            natural = imageSize.width / imageSize.height
-        } else {
-            natural = media.ratio
+    static func tiles(for post: Post) -> [AlbumTile] {
+        let layout = AlbumGridLayout(count: post.count)
+        return (0..<layout.rowCount).flatMap { row in
+            layout.indices(inRow: row).map { index in
+                let media = post.items[index]
+                return AlbumTile(media: media, route: .playback(post.id, media.id),
+                                 extra: layout.extraCount(at: index))
+            }
         }
-        ratio = max(CGFloat(2) / 3, natural)
-        cropped = natural < ratio
     }
 }
 
 @MainActor
-private struct TimelineMedia: View {
+private struct AlbumGrid: View {
+    let post: Post
+
+    var body: some View {
+        SquareGrid {
+            ForEach(AlbumTile.tiles(for: post)) { tile in
+                cell(tile)
+            }
+        }
+    }
+
+    private func cell(_ tile: AlbumTile) -> some View {
+        let item = tile.media
+        return NavigationLink(value: tile.route) {
+            Color.clear
+                .aspectRatio(1, contentMode: .fit)
+                .overlay { CoverImage(media: item, mode: .fill) }
+                .overlay {
+                    if tile.extra > 0 {
+                        Color.black.opacity(0.48)
+                        Text("+\(tile.extra)").font(.title2.bold()).foregroundStyle(.white)
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                    }
+                }
+                .overlay(alignment: .topTrailing) { MediaBadge(item: item).padding(5) }
+                .clipped()
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(item.kind.label)，\(item.title)")
+        .accessibilityValue(tile.extra > 0 ? "另有 \(tile.extra) 项" : "")
+    }
+}
+
+@MainActor
+private struct SingleMedia: View {
     @Environment(WorldStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
     let post: Post
     @Binding var playback: InlinePlayback
     let playbackAllowed: Bool
-    @State private var selectedID: Int
+    let video: VideoSource
     @State private var preview: Media?
-    @State private var imageSizes: [Int: CGSize] = [:]
-
-    init(post: Post, playback: Binding<InlinePlayback>, playbackAllowed: Bool) {
-        self.post = post
-        _playback = playback
-        self.playbackAllowed = playbackAllowed
-        _selectedID = State(initialValue: post.messageID)
-    }
+    @State private var imageSize: CGSize?
 
     var body: some View {
-        let index = post.items.firstIndex { $0.id == selectedID } ?? 0
-        let current = post.items[index]
+        let item = post.cover
         Color.surface
-            .aspectRatio(layout(for: current).ratio, contentMode: .fit)
-            .overlay {
-                if post.count == 1 {
-                    slide(current)
-                } else {
-                    TabView(selection: $selectedID) {
-                        ForEach(post.items) { item in
-                            slide(item).tag(item.id)
-                        }
-                    }
-                    .tabViewStyle(.page(indexDisplayMode: .never))
-                    .overlay(alignment: .topTrailing) {
-                        Text("\(index + 1) / \(post.count)")
-                            .font(.caption.bold().monospacedDigit())
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 10).padding(.vertical, 5)
-                            .background(.black.opacity(0.55), in: Capsule())
-                            .padding(12).allowsHitTesting(false)
-                    }
-                }
-            }
+            .aspectRatio(MediaLayout.previewRatio(for: item, imageSize: video.displaySize ?? imageSize),
+                         contentMode: .fit)
+            .overlay { content(item) }
             .clipped()
-            .onChange(of: post.items.map(\.id)) { _, ids in
-                if !ids.contains(selectedID) { selectedID = post.messageID }
-            }
-            .onChange(of: selectedID) { oldID, _ in playback.stop(ifPlaying: oldID) }
-            .onDisappear { playback.stop(ifPlaying: selectedID) }
-            .fullScreenCover(item: $preview) { item in
-                PhotoPreview(media: item)
-            }
-    }
-
-    private func layout(for item: Media) -> TimelinePreview {
-        TimelinePreview(media: item, imageSize: imageSizes[item.id])
+            .onDisappear { playback.stop(ifPlaying: item.id) }
+            .fullScreenCover(item: $preview) { PhotoPreview(media: $0) }
     }
 
     private func cover(_ item: Media) -> some View {
-        CoverImage(media: item, width: .large, mode: .fill) { size in
-            if item.width <= 0 || item.height <= 0 {
-                imageSizes[item.id] = size
-            }
+        CoverImage(media: item, width: .large, mode: .fit) { size in
+            if item.width <= 0 || item.height <= 0 { imageSize = size }
         }
     }
 
     @ViewBuilder
-    private func slide(_ item: Media) -> some View {
+    private func content(_ item: Media) -> some View {
         if item.kind == .image {
             Button {
                 playback.stop()
                 preview = item
             } label: {
-                cover(item)
-                    .overlay(alignment: .bottomTrailing) {
-                        if layout(for: item).cropped {
-                            Label("查看全图", systemImage: "arrow.up.left.and.arrow.down.right")
-                                .font(.caption.bold()).foregroundStyle(.white)
-                                .padding(.horizontal, 10).padding(.vertical, 6)
-                                .background(.black.opacity(0.58), in: Capsule()).padding(12)
-                        }
-                    }
-                    .contentShape(Rectangle())
+                cover(item).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("查看原图，可缩放")
         } else if item.kind == .video {
-            if playback.mediaID == item.id && selectedID == item.id {
-                PlayerView(media: item, mayPlay: playbackAllowed && scenePhase == .active) {
+            if playback.mediaID == item.id {
+                PlayerView(media: item, mayPlay: playbackAllowed && scenePhase == .active, video: video) {
                     if store.social.likes[post.messageID] == nil {
                         store.change { $0.toggleLike(post.messageID) }
                     }
@@ -286,6 +296,13 @@ private struct TimelineMedia: View {
                 .font(.title2).foregroundStyle(.white)
                 .frame(width: 56, height: 56)
                 .background(.black.opacity(0.56), in: Circle())
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if item.duration > 0 {
+                Text(item.duration.playbackTime).font(.caption.bold()).foregroundStyle(.white)
+                    .padding(5).background(.black.opacity(0.58), in: RoundedRectangle(cornerRadius: 6))
+                    .padding(8)
+            }
         }
         .contentShape(Rectangle())
     }

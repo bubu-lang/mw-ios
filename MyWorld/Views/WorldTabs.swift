@@ -25,23 +25,35 @@ private enum MainTab: Hashable { case home, timeline, discover, messages, me }
 struct WorldTabs: View {
     @Environment(WorldStore.self) private var store
     @State private var tab: MainTab = .home
+    @State private var comments = CommentPresentation()
 
     var body: some View {
         @Bindable var store = store
-        TabView(selection: $tab) {
-            TabStack(immersive: true) { HomeView(selected: tab == .home) }
-                .tabItem { Label("首页", systemImage: "house.fill") }.tag(MainTab.home)
-            TabStack { TimelineViewPage(selected: tab == .timeline) }
-                .tabItem { Label("动态", systemImage: "text.bubble.fill") }.tag(MainTab.timeline)
-            TabStack { DiscoverView() }
-                .tabItem { Label("发现", systemImage: "safari.fill") }.tag(MainTab.discover)
-            TabStack { MessagesView() }
-                .tabItem { Label("消息", systemImage: "message.fill") }
-                .badge(UnreadBadge.label(for: store.unread)).tag(MainTab.messages)
-            TabStack { ProfileView(topicID: 0) }
-                .tabItem { Label("我的", systemImage: "person.fill") }.tag(MainTab.me)
+        ZStack {
+            TabView(selection: $tab) {
+                TabStack(immersive: true) { HomeView(selected: tab == .home) }
+                    .tabItem { Label("首页", systemImage: "house.fill") }.tag(MainTab.home)
+                TabStack { TimelineViewPage(selected: tab == .timeline) }
+                    .tabItem { Label("动态", systemImage: "text.bubble.fill") }.tag(MainTab.timeline)
+                TabStack { DiscoverView() }
+                    .tabItem { Label("发现", systemImage: "safari.fill") }.tag(MainTab.discover)
+                TabStack { MessagesView() }
+                    .tabItem { Label("消息", systemImage: "message.fill") }
+                    .badge(UnreadBadge.label(for: store.unread)).tag(MainTab.messages)
+                TabStack { ProfileView(topicID: 0) }
+                    .tabItem { Label("我的", systemImage: "person.fill") }.tag(MainTab.me)
+            }
+            .tint(tab == .home ? .white : .ocean)
+            // Keep the current page and its player mounted at their original size.
+            // Only the comments overlay follows the keyboard's safe area.
+            .allowsHitTesting(comments.target == nil)
+            .accessibilityHidden(comments.target != nil)
+            .ignoresSafeArea(.keyboard, edges: comments.target == nil ? [] : .bottom)
+            if let target = comments.target {
+                CommentsView(target: target)
+            }
         }
-        .tint(tab == .home ? .white : .ocean)
+        .environment(comments)
         .alert("本机更改尚未保存", isPresented: $store.saveFailed) {
             Button("重试") { store.persist() }
             Button("稍后", role: .cancel) {}

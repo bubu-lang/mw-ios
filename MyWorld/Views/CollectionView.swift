@@ -5,7 +5,7 @@ struct CollectionView: View {
     @Environment(WorldStore.self) private var store
     let filter: CollectionFilter
     @State private var clearHistory = false
-    @State private var comments: Post?
+    @Environment(CommentPresentation.self) private var comments
 
     private struct Entry: Identifiable {
         let id: String
@@ -25,7 +25,7 @@ struct CollectionView: View {
                 ForEach(records) { entry in
                     if filter == .comments {
                         HStack(spacing: 4) {
-                            Button { comments = entry.post } label: { row(entry) }
+                            Button { comments.show(entry.post, selectedID: entry.messageID) } label: { row(entry) }
                                 .accessibilityHint("查看这条作品的评论")
                             NavigationLink(value: Route.post(entry.post.id)) {
                                 Image(systemName: "arrow.up.right.square")
@@ -42,7 +42,6 @@ struct CollectionView: View {
             }.padding()
         }
         .navigationTitle(filter.rawValue)
-        .commentsSheet($comments)
         .toolbar {
             if filter == .history && !store.social.history.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -57,7 +56,7 @@ struct CollectionView: View {
     }
 
     private func row(_ entry: Entry) -> some View {
-        let item = entry.post.items.first { $0.id == entry.messageID } ?? entry.post.cover
+        let item = entry.post.media(withID: entry.messageID)
         return HStack(spacing: 12) {
             CoverImage(media: item, width: .small, mode: .fill)
                 .frame(width: 80, height: 94)

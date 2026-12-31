@@ -6,7 +6,6 @@ struct HomeView: View {
     let selected: Bool
     @State private var following = false
     @State private var position: String?
-    @State private var comments: Post?
     @State private var visible = false
 
     var body: some View {
@@ -34,7 +33,6 @@ struct HomeView: View {
         .toolbarColorScheme(.dark, for: .navigationBar)
         .onAppear { visible = true }
         .onDisappear { visible = false }
-        .commentsSheet($comments)
     }
 
     private func pages(_ posts: [Post], trigger: PageTrigger, size: CGSize, insets: HomeInsets) -> some View {
@@ -45,10 +43,7 @@ struct HomeView: View {
                 }
                 ForEach(posts) { post in
                     let focused = post.id == (position ?? posts.first?.id)
-                    HomeCard(post: post, insets: insets, active: selected && visible && focused,
-                             allowPlayback: comments == nil) {
-                        comments = post
-                    }
+                    HomeCard(post: post, insets: insets, active: selected && visible && focused)
                     .frame(width: size.width, height: size.height)
                     .id(post.id)
                     .onAppear { trigger.appeared(post.id) }
@@ -128,23 +123,24 @@ struct HomeView: View {
 @MainActor
 private struct HomeCard: View {
     @Environment(WorldStore.self) private var store
+    @Environment(CommentPresentation.self) private var comments
     let post: Post
     let insets: HomeInsets
     let active: Bool
-    let allowPlayback: Bool
-    let comment: () -> Void
+    @State private var video = VideoSource()
+    @State private var selectedID: Int?
     @State private var burst = 0
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            MediaGallery(post: post, active: active, allowPlayback: allowPlayback,
+            MediaGallery(post: post, active: active, video: video, selectedID: $selectedID,
                          homeInsets: insets, doubleTap: like)
             HStack(alignment: .bottom, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
                     NavigationLink(value: Route.account(post.topicID)) {
                         Text("@\(post.author.name)").font(.headline).lineLimit(1)
                     }
-                    NavigationLink(value: Route.post(post.id)) {
+                    NavigationLink(value: Route.playback(post.id, post.media(withID: selectedID).id)) {
                         Text(post.title.nonEmpty ?? "查看作品详情")
                             .font(.subheadline).multilineTextAlignment(.leading).lineLimit(3)
                     }
@@ -153,7 +149,9 @@ private struct HomeCard: View {
                 .foregroundStyle(.white)
                 .shadow(radius: 3)
                 Spacer(minLength: 0)
-                PostActions(post: post, vertical: true, comment: comment)
+                PostActions(post: post, vertical: true) {
+                    comments.show(post, selectedID: selectedID, video: video)
+                }
                     .fixedSize(horizontal: true, vertical: false)
                     .shadow(radius: 4)
             }

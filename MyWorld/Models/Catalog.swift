@@ -47,6 +47,11 @@ struct Post: Identifiable {
     var likeCount: Int { liked ? 1 : 0 }
     var cursor: String { "\(date)_\(maxMessageID)" }
 
+    func media(withID id: Int?) -> Media {
+        guard let id else { return cover }
+        return items.first { $0.id == id } ?? cover
+    }
+
     func applying(_ social: SocialState) -> Self {
         var post = self
         post.customTitle = social.customTitles[id]

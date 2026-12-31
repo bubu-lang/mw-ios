@@ -4,11 +4,16 @@ import SwiftUI
 struct PostDetailView: View {
     @Environment(WorldStore.self) private var store
     let groupKey: String
-    var initialMessageID: Int?
     @State private var editing = false
     @State private var visible = false
-    @State private var comments: Post?
+    @Environment(CommentPresentation.self) private var comments
+    @State private var video = VideoSource()
     @State private var selectedID: Int?
+
+    init(groupKey: String, initialMessageID: Int? = nil) {
+        self.groupKey = groupKey
+        _selectedID = State(initialValue: initialMessageID)
+    }
 
     var body: some View {
         Group {
@@ -20,19 +25,17 @@ struct PostDetailView: View {
             }
         }
         .navigationTitle("作品详情")
-        .commentsSheet($comments)
         .onAppear { visible = true }
         .onDisappear { visible = false }
     }
 
     private func detail(_ post: Post) -> some View {
-        let current = post.items.first { $0.id == (selectedID ?? initialMessageID) } ?? post.cover
+        let current = post.media(withID: selectedID)
         return GeometryReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    MediaGallery(post: post, active: visible, allowPlayback: !editing && comments == nil,
-                                 zoomable: true, initialMessageID: initialMessageID,
-                                 selectionChanged: { selectedID = $0 }) {
+                    MediaGallery(post: post, active: visible, video: video, selectedID: $selectedID,
+                                 allowPlayback: !editing, zoomable: true) {
                         if store.social.likes[post.messageID] == nil {
                             store.change { $0.toggleLike(post.messageID) }
                         }
@@ -61,7 +64,7 @@ struct PostDetailView: View {
                     if let caption = current.caption.nonEmpty, caption != post.caption, caption != post.title {
                         Text(caption).font(.callout).textSelection(.enabled).padding(.horizontal)
                     }
-                    PostActions(post: post) { comments = post }
+                    PostActions(post: post) { comments.show(post, selectedID: current.id, video: video) }
                         .padding(.horizontal)
                 }
                 .padding(.bottom)
