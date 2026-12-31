@@ -7,7 +7,6 @@ enum CommentOrder: String, CaseIterable {
 struct SocialState: Codable {
     var profile = Profile()
     var likes: [Int: Int] = [:]
-    var favorites: [Int: Int] = [:]
     var follows: [Int: Int] = [:]
     var history: [Int: PlayRecord] = [:]
     var comments: [String: [Comment]] = [:]
@@ -16,15 +15,44 @@ struct SocialState: Codable {
     var localNotices: [Notice] = []
     var readNotices: Set<String> = []
     var customTitles: [String: String] = [:]
+    private(set) var migratedLegacyLikes = false
+
+    // Only current fields are encoded. Old files and initial imports can
+    // contain both reactions for one post, so retain the most recent date.
+    private enum CodingKeys: String, CodingKey {
+        case profile, likes, follows, history, comments, likedComments
+        case messages, localNotices, readNotices, customTitles
+    }
+
+    // Decode-only key from legacy social.json. LocalFiles immediately saves
+    // the merged likes without this key so an unlike survives the next launch.
+    private enum LegacyKey: String, CodingKey { case likes = "favorites" }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        profile = try c.decode(Profile.self, forKey: .profile)
+        likes = try c.decode([Int: Int].self, forKey: .likes)
+        follows = try c.decode([Int: Int].self, forKey: .follows)
+        history = try c.decode([Int: PlayRecord].self, forKey: .history)
+        comments = try c.decode([String: [Comment]].self, forKey: .comments)
+        likedComments = try c.decode(Set<String>.self, forKey: .likedComments)
+        messages = try c.decode([Int: [DirectMessage]].self, forKey: .messages)
+        localNotices = try c.decode([Notice].self, forKey: .localNotices)
+        readNotices = try c.decode(Set<String>.self, forKey: .readNotices)
+        customTitles = try c.decode([String: String].self, forKey: .customTitles)
+        let legacy = try decoder.container(keyedBy: LegacyKey.self)
+        if let previous = try legacy.decodeIfPresent([Int: Int].self, forKey: .likes) {
+            likes.merge(previous, uniquingKeysWith: max)
+            migratedLegacyLikes = true
+        }
+    }
 
     init(seed: SocialSeed? = nil) {
         guard let seed else { return }
         profile = seed.profile ?? Profile()
-        for entry in seed.likes ?? [] {
-            if let id = entry.messageID { likes[id] = entry.created }
-        }
-        for entry in seed.favorites ?? [] {
-            if let id = entry.messageID { favorites[id] = entry.created }
+        for entry in (seed.likes ?? []) + (seed.legacyLikes ?? []) {
+            guard let id = entry.messageID else { continue }
+            likes[id] = max(likes[id] ?? entry.created, entry.created)
         }
         for entry in seed.follows ?? [] {
             if let id = entry.topicID { follows[id] = entry.created }
@@ -50,7 +78,6 @@ struct SocialState: Codable {
     static var now: Int { Int(Date().timeIntervalSince1970) }
 
     mutating func toggleLike(_ id: Int) { likes[id] = likes[id] == nil ? Self.now : nil }
-    mutating func toggleFavorite(_ id: Int) { favorites[id] = favorites[id] == nil ? Self.now : nil }
     mutating func toggleFollow(_ id: Int) { follows[id] = follows[id] == nil ? Self.now : nil }
 
     mutating func recordPlay(_ id: Int) {
@@ -116,7 +143,7 @@ struct SocialState: Codable {
 
     private func allNotices(in catalog: Catalog) -> [Notice] {
         var notices = localNotices
-        for topicID in follows.keys {
+        for topicID in catalog.relations(for: Me.localID, social: self).outgoing {
             guard let post = catalog.latestByTopic[topicID] else { continue }
             let id = Self.postNoticeID(topicID, post.groupKey)
             notices.append(Notice(id: id, kind: "post", topicID: topicID, groupKey: post.groupKey,

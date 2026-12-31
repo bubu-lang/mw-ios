@@ -1,5 +1,14 @@
 import Foundation
 
+extension Post {
+    func matchingMedia(_ query: String) -> Media? {
+        guard let term = query.nonEmpty else { return nil }
+        return items.first {
+            $0.title.localizedCaseInsensitiveContains(term) || $0.caption.localizedCaseInsensitiveContains(term)
+        }
+    }
+}
+
 struct FeedQuery: Hashable {
     var topic: Int?
     var topics: Set<Int>?
@@ -13,7 +22,7 @@ struct FeedQuery: Hashable {
         guard let term = q.nonEmpty else { return true }
         return post.topicTitle.localizedCaseInsensitiveContains(term)
             || post.title.localizedCaseInsensitiveContains(term)
-            || post.items.contains { $0.caption.localizedCaseInsensitiveContains(term) }
+            || post.matchingMedia(term) != nil
     }
 }
 

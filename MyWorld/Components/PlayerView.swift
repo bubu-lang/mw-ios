@@ -9,15 +9,17 @@ private final class PlayerSurface: UIView {
 
 private struct VideoSurface: UIViewRepresentable {
     let player: AVPlayer
+    let fillsFrame: Bool
 
     func makeUIView(context: Context) -> PlayerSurface {
         let view = PlayerSurface()
-        view.videoLayer?.videoGravity = .resizeAspect
+        view.videoLayer?.videoGravity = fillsFrame ? .resizeAspectFill : .resizeAspect
         view.videoLayer?.player = player
         return view
     }
 
     func updateUIView(_ view: PlayerSurface, context: Context) {
+        view.videoLayer?.videoGravity = fillsFrame ? .resizeAspectFill : .resizeAspect
         view.videoLayer?.player = player
     }
 
@@ -32,6 +34,7 @@ struct PlayerView: View {
     @Environment(WorldStore.self) private var store
     let media: Media
     let mayPlay: Bool
+    var homeInsets: HomeInsets? = nil
     let doubleTap: () -> Void
     @State private var player: AVPlayer?
     @State private var paused = false
@@ -47,7 +50,11 @@ struct PlayerView: View {
     var body: some View {
         ZStack {
             if media.kind == .video {
-                if let player { VideoSurface(player: player) }
+                if let player {
+                    VideoSurface(player: player, fillsFrame: homeInsets != nil)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .clipped()
+                }
             } else {
                 VStack(spacing: 14) {
                     Image(systemName: "waveform").font(.system(size: 78))
@@ -83,8 +90,12 @@ struct PlayerView: View {
             }
         }
         .overlay(alignment: .bottom) {
+            if let homeInsets { homeInsets.shade }
+        }
+        .overlay(alignment: .bottom) {
             if duration > 0 && !failed {
                 PlaybackBar(position: position, duration: duration, seek: seek)
+                    .padding(.bottom, homeInsets?.bottom ?? 0)
             }
         }
         .onAppear { if mayPlay && player == nil { start() } }

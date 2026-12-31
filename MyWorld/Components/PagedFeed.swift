@@ -28,7 +28,9 @@ struct PagedFeed<Content: View>: View {
             cursor = page.nextCursor
         }
         Group {
-            if loaded == nil {
+            // Query changes must never present the previous account's keys
+            // while the onChange callback is preparing the new first page.
+            if loaded?.query != query {
                 ProgressView("正在整理作品")
             } else {
                 content(keys.compactMap { store.post($0) }, trigger)

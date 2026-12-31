@@ -6,38 +6,23 @@ struct ProfileView: View {
     @Environment(SessionController.self) private var session
     let topicID: Int
     @State private var activity = false
+    @State private var playback = InlinePlayback()
+    @State private var comments: Post?
     @State private var editing = false
     @State private var signingOut = false
 
     private var isMe: Bool { topicID == 0 }
 
     var body: some View {
-        let account = store.user(topicID)
-        PagedFeed(query: FeedQuery(topic: isMe ? nil : topicID)) { posts, trigger in
-            ScrollView {
-                LazyVStack(spacing: 14, pinnedViews: [.sectionHeaders]) {
-                    header(account).padding(.horizontal, 16)
-                    if isMe { shortcuts }
-                    Section {
-                        if posts.isEmpty {
-                            NoResults()
-                        } else {
-                            PostGrid(posts: posts, style: activity ? .activity : .works, trigger: trigger)
-                                .padding(.horizontal, 10)
-                        }
-                    } header: {
-                        Picker("作品展示", selection: $activity) {
-                            Text("作品 \(isMe ? store.me.posts : account?.posts ?? 0)").tag(false)
-                            Text("动态").tag(true)
-                        }
-                        .pickerStyle(.segmented)
-                        .padding(.horizontal, 16).padding(.vertical, 8)
-                        .background(.background)
-                    }
-                }
-                .padding(.bottom)
+        Group {
+            if isMe {
+                myProfile(store.me)
+            } else if let user = store.user(topicID) {
+                accountProfile(user)
+            } else {
+                NoResults(title: "找不到这个账号", symbol: "person.crop.circle.badge.questionmark",
+                          hint: "该账号可能已经从索引中移除。")
             }
-            .refreshable { await store.refresh() }
         }
         .navigationTitle(isMe ? "我的" : store.name(topicID))
         .navigationBarTitleDisplayMode(.inline)
@@ -56,91 +41,151 @@ struct ProfileView: View {
             }
         }
         .sheet(isPresented: $editing) { EditProfileView(profile: store.social.profile) }
+        .commentsSheet($comments)
         .confirmationDialog("退出后需要重新输入令牌，本机资料和记录会保留。",
                             isPresented: $signingOut, titleVisibility: .visible) {
             Button("退出登录", role: .destructive) { session.disconnect() }
         }
     }
 
-    private func header(_ user: User?) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 14) {
+    private func myProfile(_ me: Me) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                identity(handle: me.handle, bio: me.bio.nonEmpty ?? "还没有填写简介")
+                HStack(spacing: 0) {
+                    NavigationLink(value: Route.contacts(.following)) {
+                        stat("关注", me.followingCount)
+                    }.buttonStyle(.plain)
+                    stat("粉丝", me.followers)
+                    stat("获赞", me.likesReceived)
+                }
+                Button("编辑资料") { editing = true }
+                    .font(.subheadline.bold())
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Color.surface, in: RoundedRectangle(cornerRadius: 10))
+                    .foregroundStyle(.primary)
+                Text("我的记录").font(.headline).padding(.top, 6)
+                VStack(spacing: 0) {
+                    record(.likes, icon: "heart", count: me.likes)
+                    Divider().padding(.leading, 56)
+                    record(.history, icon: "clock", count: me.history)
+                    Divider().padding(.leading, 56)
+                    record(.comments, icon: "bubble.left", count: me.comments)
+                }
+                .background(Color.surface, in: RoundedRectangle(cornerRadius: 16))
+            }
+            .padding(18)
+        }
+        .refreshable { await store.refresh() }
+    }
+
+    private func record(_ filter: CollectionFilter, icon: String, count: Int) -> some View {
+        NavigationLink(value: Route.collection(filter)) {
+            HStack(spacing: 12) {
+                Image(systemName: icon).font(.title3).frame(width: 28)
+                Text(filter.rawValue).font(.body.weight(.medium))
+                Spacer()
+                Text(String(count)).monospacedDigit().foregroundStyle(.secondary)
+                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 58)
+            .contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
+
+    private func accountProfile(_ user: User) -> some View {
+        PagedFeed(query: FeedQuery(topic: user.id)) { posts, trigger in
+            ScrollView {
+                LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
+                    VStack(alignment: .leading, spacing: 16) {
+                        identity(handle: user.handle, bio: user.bio)
+                        HStack(spacing: 0) {
+                            stat("关注", user.followingCount)
+                            stat("粉丝", user.followers)
+                            stat("获赞", store.catalog.likesReceived(by: user.id, social: store.social))
+                        }
+                        HStack(spacing: 12) {
+                            FollowButton(topicID: user.id, expanded: true)
+                            NavigationLink(value: Route.chat(user.id)) {
+                                Label("私信", systemImage: "paperplane")
+                                    .font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 42)
+                                    .background(Color.surface, in: RoundedRectangle(cornerRadius: 10))
+                            }.buttonStyle(.plain)
+                        }
+                    }
+                    .padding(16)
+                    Section {
+                        if posts.isEmpty {
+                            NoResults()
+                        } else if activity {
+                            ForEach(posts) { post in
+                                TimelineRow(post: post, linksToAccount: false, playback: $playback,
+                                            playbackAllowed: activity && comments == nil) { comments = post }
+                                    .onAppear { trigger.appeared(post.id) }
+                            }
+                        } else {
+                            WorksGrid(posts: posts, trigger: trigger)
+                        }
+                    } header: {
+                        HStack(spacing: 0) {
+                            tab("作品 \(user.posts)", icon: "square.grid.3x3", showsActivity: false)
+                            tab("动态", icon: "rectangle.grid.1x2", showsActivity: true)
+                        }
+                        .background(.background)
+                        .overlay(alignment: .bottom) { Divider() }
+                    }
+                }
+            }
+            .contentMargins(.horizontal, 0, for: .scrollContent)
+            .refreshable { await store.refresh() }
+        }
+        .id(user.id)
+        .onDisappear { playback.stop() }
+    }
+
+    private func tab(_ title: String, icon: String, showsActivity: Bool) -> some View {
+        let selected = activity == showsActivity
+        return Button {
+            guard !selected else { return }
+            playback.stop()
+            activity = showsActivity
+        } label: {
+            Label(title, systemImage: icon)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(selected ? Color.primary : Color.secondary)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .contentShape(Rectangle())
+                .overlay(alignment: .bottom) {
+                    if selected { Rectangle().fill(.primary).frame(height: 2) }
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func identity(handle: String, bio: String) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 16) {
                 Avatar(topicID: topicID, size: 84)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(store.name(topicID)).font(.title2.bold())
-                    Text("@" + (isMe ? store.me.handle : user?.handle ?? "topic\(topicID)"))
-                        .foregroundStyle(.secondary)
+                    Text("@" + handle).foregroundStyle(.secondary)
                 }
                 Spacer()
             }
-            .padding(.top, 16)
-            Text(isMe ? store.me.bio.nonEmpty ?? "还没有填写简介" : user?.bio ?? "暂无账号资料")
-                .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
-            if isMe {
-                myStats
-                Button("编辑资料") { editing = true }
-                    .font(.subheadline.bold())
-                    .frame(maxWidth: .infinity, minHeight: 42)
-                    .background(Color.surface, in: RoundedRectangle(cornerRadius: 10))
-                    .foregroundStyle(.primary)
-            } else if let user {
-                HStack {
-                    stat("关注", user.followingCount)
-                    stat("粉丝", user.followers)
-                    stat("获赞", likesReceived)
-                }
-                HStack(spacing: 12) {
-                    FollowButton(topicID: topicID, expanded: true)
-                    NavigationLink(value: Route.chat(topicID)) {
-                        Label("私信", systemImage: "paperplane")
-                            .font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 42)
-                            .background(Color.surface, in: RoundedRectangle(cornerRadius: 10))
-                    }.buttonStyle(.plain)
-                }
-            }
+            Text(bio).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
         }
-    }
-
-    private var likesReceived: Int {
-        store.catalog.posts.filter { $0.topicID == topicID && store.social.likes[$0.messageID] != nil }.count
-    }
-
-    private var myStats: some View {
-        HStack {
-            NavigationLink(value: Route.contacts(.following)) { stat("关注", store.me.followingCount) }
-            NavigationLink(value: Route.contacts(.followers)) { stat("粉丝", store.me.followers) }
-            NavigationLink(value: Route.collection(.likes)) { stat("获赞", store.me.likes) }
-        }.buttonStyle(.plain)
     }
 
     private func stat(_ label: String, _ number: Int) -> some View {
         VStack(spacing: 3) {
             Text(String(number)).font(.title3.bold().monospacedDigit())
             Text(label).font(.caption).foregroundStyle(.secondary)
-        }.frame(maxWidth: .infinity).contentShape(Rectangle())
-    }
-
-    private var shortcuts: some View {
-        HStack(spacing: 0) {
-            shortcut(.likes, "heart")
-            shortcut(.favorites, "bookmark")
-            shortcut(.history, "clock")
-            shortcut(.comments, "bubble.left")
         }
-        .padding(.vertical, 14)
-        .background(Color.surface, in: RoundedRectangle(cornerRadius: 14))
-        .padding(.horizontal, 16)
-    }
-
-    private func shortcut(_ filter: CollectionFilter, _ icon: String) -> some View {
-        NavigationLink(value: Route.collection(filter)) {
-            VStack(spacing: 6) {
-                Image(systemName: icon).font(.title3)
-                Text(filter.rawValue).font(.caption).lineLimit(1)
-            }
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-        }.buttonStyle(.plain)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 

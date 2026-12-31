@@ -15,7 +15,6 @@ struct Post: Identifiable {
     let caption: String
     let kinds: [MediaKind]
     var customTitle: String?
-    var fav = false
     var liked = false
     var commentCount = 0
     var following = false
@@ -44,19 +43,23 @@ struct Post: Identifiable {
     var duration: Double { cover.duration }
     var hasThumb: Bool { cover.hasThumb }
     var count: Int { items.count }
-    var title: String { customTitle ?? caption }
+    var title: String { customTitle ?? caption.nonEmpty ?? cover.title }
     var likeCount: Int { liked ? 1 : 0 }
     var cursor: String { "\(date)_\(maxMessageID)" }
 
     func applying(_ social: SocialState) -> Self {
         var post = self
         post.customTitle = social.customTitles[id]
-        post.fav = social.favorites[messageID] != nil
         post.liked = social.likes[messageID] != nil
         post.commentCount = social.comments[id]?.count ?? 0
         post.following = social.follows[topicID] != nil
         return post
     }
+}
+
+struct FollowRelations {
+    var incoming: Set<Int> = []
+    var outgoing: Set<Int> = []
 }
 
 struct User: Identifiable {
@@ -69,10 +72,11 @@ struct User: Identifiable {
     let audios: Int
     let latest: Int
     let coverMessageID: Int?
-    var following = false
+    var relations = FollowRelations()
 
-    var followers: Int { following ? 1 : 0 }
-    var followingCount: Int { 0 }
+    var following: Bool { relations.incoming.contains(Me.localID) }
+    var followers: Int { relations.incoming.count }
+    var followingCount: Int { relations.outgoing.count }
     var handle: String { "topic\(id)" }
     var bio: String { "\(posts) 条作品 · \(videos) 视频 · \(images) 图片" }
 
@@ -93,29 +97,30 @@ struct User: Identifiable {
 }
 
 struct Me: Identifiable {
-    let id = 0
+    static let localID = 0
+    let id = Me.localID
     let handle = "lang"
     let name: String
     let bio: String
-    let followingCount: Int
+    let relations: FollowRelations
     let likes: Int
-    let favorites: Int
     let comments: Int
     let history: Int
-    let posts: Int
-    let accounts: Int
-    var followers: Int { accounts }
+    let likesReceived: Int
+
+    var followers: Int { relations.incoming.count }
+    var followingCount: Int { relations.outgoing.count }
 
     init(catalog: Catalog, social: SocialState) {
         name = social.profile.name
         bio = social.profile.bio
-        followingCount = social.follows.count
-        likes = social.likes.count
-        favorites = social.favorites.count
-        comments = social.comments.values.reduce(0) { $0 + $1.count }
-        history = social.history.count
-        posts = catalog.posts.count
-        accounts = catalog.users.count
+        relations = catalog.relations(for: Self.localID, social: social)
+        likesReceived = catalog.likesReceived(by: Self.localID, social: social)
+        likes = social.likes.keys.filter { catalog.keysByMessage[$0] != nil }.count
+        comments = social.comments.reduce(0) { count, entry in
+            count + (catalog.postsByKey[entry.key] == nil ? 0 : entry.value.count)
+        }
+        history = social.history.keys.filter { catalog.keysByMessage[$0] != nil }.count
     }
 }
 
@@ -151,19 +156,42 @@ struct Catalog {
     }
 
     func user(_ id: Int, social: SocialState) -> User? {
-        guard var user = users[id] else { return nil }
-        user.following = social.follows[id] != nil
+        guard id != Me.localID, var user = users[id] else { return nil }
+        user.relations = relations(for: id, social: social)
         return user
+    }
+
+    // A stored follow is directed from the local profile to one known
+    // account. Never infer the reverse relationship from the catalog.
+    func relations(for id: Int, social: SocialState) -> FollowRelations {
+        var result = FollowRelations()
+        if id == Me.localID {
+            result.outgoing = Set(social.follows.keys.filter { $0 != Me.localID && users[$0] != nil })
+        } else if users[id] != nil, social.follows[id] != nil {
+            result.incoming.insert(Me.localID)
+        }
+        return result
+    }
+
+    func likesReceived(by topicID: Int, social: SocialState) -> Int {
+        social.likes.keys.lazy.filter { id in
+            guard let key = keysByMessage[id], let post = postsByKey[key] else { return false }
+            return post.messageID == id && post.topicID != Me.localID && post.topicID == topicID
+        }.count
     }
 
     func accounts(matching query: String = "", social: SocialState) -> [User] {
         let q = query.trimmed
-        return users.values.filter { q.isEmpty || $0.name.localizedCaseInsensitiveContains(q) }
+        return users.values.filter {
+            $0.id != Me.localID && (q.isEmpty || $0.name.localizedCaseInsensitiveContains(q)
+                || ("@" + $0.handle).localizedCaseInsensitiveContains(q))
+        }
             .compactMap { user($0.id, social: social) }
             .sorted { $0.posts == $1.posts ? $0.id < $1.id : $0.posts > $1.posts }
     }
 
     func searchUsers(_ query: String, social: SocialState) -> [User] {
-        Array(accounts(matching: query, social: social).prefix(20))
+        guard let term = query.nonEmpty else { return [] }
+        return Array(accounts(matching: term, social: social).prefix(20))
     }
 }

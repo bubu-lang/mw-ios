@@ -5,6 +5,7 @@ struct CollectionView: View {
     @Environment(WorldStore.self) private var store
     let filter: CollectionFilter
     @State private var clearHistory = false
+    @State private var comments: Post?
 
     private struct Entry: Identifiable {
         let id: String
@@ -22,13 +23,26 @@ struct CollectionView: View {
                     NoResults(title: "暂无记录", symbol: "tray", hint: "与作品互动后会出现在这里。")
                 }
                 ForEach(records) { entry in
-                    NavigationLink(value: Route.playback(entry.post.id, entry.messageID)) {
-                        row(entry)
-                    }.buttonStyle(.plain)
+                    if filter == .comments {
+                        HStack(spacing: 4) {
+                            Button { comments = entry.post } label: { row(entry) }
+                                .accessibilityHint("查看这条作品的评论")
+                            NavigationLink(value: Route.post(entry.post.id)) {
+                                Image(systemName: "arrow.up.right.square")
+                                    .font(.title3).frame(width: 44, height: 44)
+                            }.accessibilityLabel("查看作品详情")
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        NavigationLink(value: Route.playback(entry.post.id, entry.messageID)) {
+                            row(entry)
+                        }.buttonStyle(.plain)
+                    }
                 }
             }.padding()
         }
         .navigationTitle(filter.rawValue)
+        .commentsSheet($comments)
         .toolbar {
             if filter == .history && !store.social.history.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -45,7 +59,7 @@ struct CollectionView: View {
     private func row(_ entry: Entry) -> some View {
         let item = entry.post.items.first { $0.id == entry.messageID } ?? entry.post.cover
         return HStack(spacing: 12) {
-            CoverImage(media: item, width: .small)
+            CoverImage(media: item, width: .small, mode: .fill)
                 .frame(width: 80, height: 94)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
             VStack(alignment: .leading, spacing: 6) {
@@ -59,7 +73,9 @@ struct CollectionView: View {
                 }
             }
             Spacer(minLength: 0)
-            Image(systemName: "chevron.right").foregroundStyle(.secondary).font(.caption)
+            if filter != .comments {
+                Image(systemName: "chevron.right").foregroundStyle(.secondary).font(.caption)
+            }
         }.contentShape(Rectangle())
     }
 
@@ -74,11 +90,8 @@ struct CollectionView: View {
                                         messageID: post.messageID, note: comment.text))
                 }
             }
-        case .likes, .favorites, .history:
-            let times: [Int: Int]
-            if filter == .history { times = store.social.history.mapValues(\.playedAt) }
-            else if filter == .likes { times = store.social.likes }
-            else { times = store.social.favorites }
+        case .likes, .history:
+            let times = filter == .history ? store.social.history.mapValues(\.playedAt) : store.social.likes
             for (id, time) in times {
                 guard let key = store.catalog.keysByMessage[id], let post = store.post(key) else { continue }
                 result.append(Entry(id: String(id), post: post, created: time, messageID: id))

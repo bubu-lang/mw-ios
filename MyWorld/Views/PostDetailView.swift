@@ -7,7 +7,8 @@ struct PostDetailView: View {
     var initialMessageID: Int?
     @State private var editing = false
     @State private var visible = false
-    @FocusState private var focused: Bool
+    @State private var comments: Post?
+    @State private var selectedID: Int?
 
     var body: some View {
         Group {
@@ -19,60 +20,51 @@ struct PostDetailView: View {
             }
         }
         .navigationTitle("作品详情")
+        .commentsSheet($comments)
         .onAppear { visible = true }
         .onDisappear { visible = false }
     }
 
     private func detail(_ post: Post) -> some View {
-        GeometryReader { proxy in
-            ScrollViewReader { reader in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        MediaGallery(post: post, active: visible, allowPlayback: !editing, zoomable: true,
-                                     initialMessageID: initialMessageID) {
-                            if store.social.likes[post.messageID] == nil {
-                                store.change { $0.toggleLike(post.messageID) }
+        let current = post.items.first { $0.id == (selectedID ?? initialMessageID) } ?? post.cover
+        return GeometryReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    MediaGallery(post: post, active: visible, allowPlayback: !editing && comments == nil,
+                                 zoomable: true, initialMessageID: initialMessageID,
+                                 selectionChanged: { selectedID = $0 }) {
+                        if store.social.likes[post.messageID] == nil {
+                            store.change { $0.toggleLike(post.messageID) }
+                        }
+                    }
+                    .frame(height: max(250, min(proxy.size.height * 0.77,
+                                                proxy.size.width / current.ratio)))
+                    HStack {
+                        AvatarLink(topicID: post.topicID)
+                        NavigationLink(value: Route.account(post.topicID)) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(post.topicTitle).font(.headline)
+                                Timestamp(seconds: post.date)
                             }
-                        }
-                        .frame(height: max(250, min(proxy.size.height * 0.77,
-                                                    proxy.size.width / post.cover.ratio)))
-                        HStack {
-                            AvatarLink(topicID: post.topicID)
-                            NavigationLink(value: Route.account(post.topicID)) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(post.topicTitle).font(.headline)
-                                    Timestamp(seconds: post.date)
-                                }
-                            }.buttonStyle(.plain)
-                            Spacer()
-                            FollowButton(topicID: post.topicID)
-                        }.padding(.horizontal)
-                        if !post.title.isEmpty {
-                            Text(post.title).font(.body.weight(.medium))
-                                .textSelection(.enabled).padding(.horizontal)
-                        }
-                        if post.customTitle != nil && !post.caption.isEmpty && post.caption != post.title {
-                            Text(post.caption).font(.callout).foregroundStyle(.secondary)
-                                .textSelection(.enabled).padding(.horizontal)
-                        }
-                        PostActions(post: post) {
-                            focused = true
-                            withAnimation { reader.scrollTo("comments", anchor: .top) }
-                        }
+                        }.buttonStyle(.plain)
+                        Spacer()
+                        FollowButton(topicID: post.topicID)
+                    }.padding(.horizontal)
+                    if !post.title.isEmpty {
+                        Text(post.title).font(.body.weight(.medium))
+                            .textSelection(.enabled).padding(.horizontal)
+                    }
+                    if post.customTitle != nil && !post.caption.isEmpty && post.caption != post.title {
+                        Text(post.caption).font(.callout).foregroundStyle(.secondary)
+                            .textSelection(.enabled).padding(.horizontal)
+                    }
+                    if let caption = current.caption.nonEmpty, caption != post.caption, caption != post.title {
+                        Text(caption).font(.callout).textSelection(.enabled).padding(.horizontal)
+                    }
+                    PostActions(post: post) { comments = post }
                         .padding(.horizontal)
-                        Divider()
-                        CommentsView(groupKey: groupKey)
-                            .padding(.horizontal).padding(.bottom).id("comments")
-                    }
                 }
-                .scrollDismissesKeyboard(.interactively)
-                .safeAreaInset(edge: .bottom) {
-                    Composer(placeholder: "写下评论…", focus: $focused) { text in
-                        store.change { $0.addComment(text, to: groupKey) }
-                        focused = false
-                        withAnimation { reader.scrollTo("comments", anchor: .top) }
-                    }
-                }
+                .padding(.bottom)
             }
         }
         .toolbar {

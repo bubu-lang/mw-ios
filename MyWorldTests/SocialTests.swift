@@ -27,10 +27,11 @@ final class SocialTests: XCTestCase {
         XCTAssertEqual(first.profile.name, "Sample")
         XCTAssertEqual(first.history[6]?.count, 3)
         XCTAssertEqual(first.customTitles["m7"], "Sky")
+        XCTAssertEqual(first.likes, [6: 1, 7: 2])
         first.toggleLike(6)
-        first.toggleFavorite(7)
+        first.toggleLike(7)
         first.toggleFollow(1)
-        XCTAssertTrue(first.likes.isEmpty && first.favorites.isEmpty && first.follows.isEmpty)
+        XCTAssertTrue(first.likes.isEmpty && first.follows.isEmpty)
         first.recordPlay(6)
         XCTAssertEqual(first.history[6]?.count, 4)
         try files.saveSocial(first)
@@ -39,6 +40,69 @@ final class SocialTests: XCTestCase {
         let last = try files.social(importing: seed)
         XCTAssertTrue(last.likes.isEmpty && last.messages.isEmpty && last.history.isEmpty)
         XCTAssertEqual(last.profile.name, "Lang")
+    }
+
+    func testSeedUnifiesLegacyReactionsUsingNewestTimestamp() throws {
+        let packet = try Fixtures.packet("""
+        {"social":{
+          "likes":[{"msg_id":1,"created":8},{"msg_id":2,"created":6},{"msg_id":1,"created":3}],
+          "favorites":[{"msg_id":1,"created":2},{"msg_id":2,"created":7},{"msg_id":3,"created":4}]
+        }}
+        """)
+        let state = SocialState(seed: packet.social)
+        XCTAssertEqual(state.likes, [1: 8, 2: 7, 3: 4])
+    }
+
+    func testExistingLocalReactionsMigrateOnceAndUnlikesSurviveRestart() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let files = LocalFiles(directory: root)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let url = root.appendingPathComponent("social.json")
+        let previous = """
+        {"profile":{"name":"Sample","bio":"Bio"},"likes":{"6":9,"7":2},"favorites":{"6":5,"7":8,"9":7},
+         "follows":{"1":3},"history":{"6":{"played_at":50,"cnt":2}},
+         "comments":{"m7":[{"id":"a","group_key":"m7","text":"Hello","created":4}]},
+         "likedComments":["a"],"messages":{"1":[{"id":"b","topic_id":1,"text":"Hi","created":5}]},
+         "localNotices":[{"id":"c","kind":"system","text":"Welcome","created":10,"read":1}],
+         "readNotices":["c"],"customTitles":{"m7":"Clouds"}}
+        """
+        try Data(previous.utf8).write(to: url)
+        var state = try files.social(importing: socialSeed())
+        XCTAssertEqual(state.likes, [6: 9, 7: 8, 9: 7])
+        let migrated = try String(contentsOf: url, encoding: .utf8)
+        XCTAssertTrue(!migrated.contains("favorites"))
+        XCTAssertEqual(try files.social().likes, state.likes)
+        state.toggleLike(7)
+        try files.saveSocial(state)
+        let restored = try files.social(importing: socialSeed())
+        XCTAssertEqual(restored.likes, [6: 9, 9: 7])
+        XCTAssertEqual(restored.profile.name, "Sample")
+        XCTAssertEqual(restored.history[6]?.count, 2)
+        XCTAssertEqual(restored.comments["m7"]?.first?.text, "Hello")
+        XCTAssertEqual(restored.likedComments, ["a"])
+        XCTAssertEqual(restored.follows, [1: 3])
+        XCTAssertEqual(restored.messages[1]?.first?.text, "Hi")
+        XCTAssertEqual(restored.localNotices.first?.read, true)
+        XCTAssertEqual(restored.readNotices, ["c"])
+        XCTAssertEqual(restored.customTitles["m7"], "Clouds")
+    }
+
+    func testMalformedLegacyReactionsDoNotOverwriteTheLocalFile() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let files = LocalFiles(directory: root)
+        try files.saveSocial(SocialState())
+        let url = root.appendingPathComponent("social.json")
+        var json = try String(contentsOf: url, encoding: .utf8)
+        json.removeLast()
+        json += #","favorites":{"7":"invalid"}}"#
+        let damaged = Data(json.utf8)
+        try damaged.write(to: url)
+        XCTAssertThrowsError(try files.social(importing: socialSeed())) { error in
+            XCTAssertEqual(error as? ServiceFailure, .storage)
+        }
+        XCTAssertEqual(try Data(contentsOf: url), damaged)
     }
 
     func testArchiveRoundTripKeepsTombstonesAndWatermark() throws {
@@ -85,6 +149,27 @@ final class SocialTests: XCTestCase {
         XCTAssertEqual(state.messages[2]?.allSatisfy(\.read), true)
     }
 
+    func testInboxTotalsKeepNotificationsAndOtherConversationsUnread() throws {
+        var state = SocialState(seed: try socialSeed())
+        let catalog = Catalog(try Fixtures.archive())
+        state.messages[1, default: []].append(DirectMessage(id: "incoming", topicID: 1, text: "Sample",
+                                                            mine: false, created: 30, read: false))
+        func inbox() -> Inbox {
+            Inbox(notifications: state.notifications(in: catalog), conversations: state.conversations)
+        }
+        XCTAssertEqual(inbox().notificationUnread, 2)
+        XCTAssertEqual(inbox().unread, 4)
+        state.markConversationRead(2)
+        state.markConversationRead(2)
+        XCTAssertEqual(inbox().conversations.map(\.unread), [1, 0])
+        XCTAssertEqual(inbox().unread, 3)
+        state.markAllRead(in: catalog)
+        XCTAssertEqual(inbox().notificationUnread, 0)
+        XCTAssertEqual(inbox().unread, 1)
+        state.markConversationRead(1)
+        XCTAssertEqual(inbox().unread, 0)
+    }
+
     func testNoticesStayReadUntilNextPost() throws {
         var state = SocialState(seed: try socialSeed())
         var archive = try Fixtures.archive()
@@ -101,6 +186,24 @@ final class SocialTests: XCTestCase {
         XCTAssertEqual(next.filter { !$0.read }.count, 1)
         state.toggleFollow(1)
         XCTAssertEqual(state.notifications(in: Catalog(archive)).count, 1)
+    }
+
+    func testCategoryReadDoesNotClearOtherNotificationsOrMessages() throws {
+        var state = SocialState(seed: try socialSeed())
+        let catalog = Catalog(try Fixtures.archive())
+        state.localNotices.append(Notice(id: "reply", kind: "reply", topicID: 2, groupKey: "m7",
+                                         text: "Sample", created: 30, read: false))
+        let notices = state.notifications(in: catalog)
+        XCTAssertEqual(notices.map(\.category), [.interactions, .posts, .system])
+        state.markRead(notices.filter { $0.category == .posts })
+        state = try JSONDecoder().decode(SocialState.self, from: JSONEncoder().encode(state))
+        let remaining = state.notifications(in: catalog).filter { !$0.read }
+        XCTAssertEqual(remaining.map(\.category), [.interactions, .system])
+        state.markRead(remaining.filter { $0.category == .interactions })
+        XCTAssertEqual(state.notifications(in: catalog).filter { !$0.read }.map(\.id), ["42"])
+        state.markAllRead(in: catalog)
+        XCTAssertTrue(state.notifications(in: catalog).allSatisfy(\.read))
+        XCTAssertEqual(state.conversations.map(\.unread), [0, 1])
     }
 
     func testNotificationLimit() {

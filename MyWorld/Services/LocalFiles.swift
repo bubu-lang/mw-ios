@@ -36,7 +36,10 @@ struct LocalFiles {
     func saveSocial(_ social: SocialState) throws { try save(social, to: .social) }
 
     func social(importing seed: SocialSeed? = nil) throws -> SocialState {
-        if let saved: SocialState = try load(.social) { return saved }
+        if let saved: SocialState = try load(.social) {
+            if saved.migratedLegacyLikes { try saveSocial(saved) }
+            return saved
+        }
         let initial = SocialState(seed: seed)
         try saveSocial(initial)
         return initial

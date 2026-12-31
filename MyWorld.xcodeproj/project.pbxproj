@@ -142,6 +142,10 @@
 			isa = PBXBuildFile;
 			fileRef = A0000000000000000000004C /* ProfileView.swift */;
 		};
+		A00000000000000000000072 /* SearchView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000071 /* SearchView.swift */;
+		};
 		A0000000000000000000004F /* TimelineView.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = A0000000000000000000004E /* TimelineView.swift */;
@@ -401,6 +405,12 @@
 			path = ProfileView.swift;
 			sourceTree = "<group>";
 		};
+		A00000000000000000000071 /* SearchView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = SearchView.swift;
+			sourceTree = "<group>";
+		};
 		A0000000000000000000004E /* TimelineView.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -519,6 +529,7 @@
 				A00000000000000000000048 /* NotificationsView.swift */,
 				A0000000000000000000004A /* PostDetailView.swift */,
 				A0000000000000000000004C /* ProfileView.swift */,
+				A00000000000000000000071 /* SearchView.swift */,
 				A0000000000000000000004E /* TimelineView.swift */,
 				A00000000000000000000050 /* WorldTabs.swift */,
 			);
@@ -693,6 +704,7 @@
 				A00000000000000000000049 /* NotificationsView.swift in Sources */,
 				A0000000000000000000004B /* PostDetailView.swift in Sources */,
 				A0000000000000000000004D /* ProfileView.swift in Sources */,
+				A00000000000000000000072 /* SearchView.swift in Sources */,
 				A0000000000000000000004F /* TimelineView.swift in Sources */,
 				A00000000000000000000051 /* WorldTabs.swift in Sources */,
 			);

@@ -5,6 +5,7 @@ struct ChatView: View {
     @Environment(WorldStore.self) private var store
     let topicID: Int
     @FocusState private var focused: Bool
+    @State private var draft = ""
 
     var body: some View {
         let messages = store.social.messages[topicID] ?? []
@@ -27,7 +28,7 @@ struct ChatView: View {
                 if let id { withAnimation { reader.scrollTo(id, anchor: .bottom) } }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                Composer(placeholder: "发送私信…", focus: $focused) { text in
+                Composer(placeholder: "发送私信…", text: $draft, focus: $focused) { text in
                     store.change { $0.send(text, to: topicID) }
                 }
             }
@@ -36,8 +37,8 @@ struct ChatView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { AvatarLink(topicID: topicID, size: 32) }
         }
-        .onAppear {
-            if messages.contains(where: { !$0.read }) {
+        .onChange(of: messages.contains { !$0.mine && !$0.read }, initial: true) { _, hasUnread in
+            if hasUnread {
                 store.change { $0.markConversationRead(topicID) }
             }
         }

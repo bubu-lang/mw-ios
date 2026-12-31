@@ -74,8 +74,8 @@ final class WorldStore {
 
     var me: Me { Me(catalog: catalog, social: social) }
     var notifications: [Notice] { social.notifications(in: catalog) }
-    var notificationUnread: Int { notifications.filter { !$0.read }.count }
-    var unread: Int { social.conversations.reduce(notificationUnread) { $0 + $1.unread } }
+    var inbox: Inbox { Inbox(notifications: notifications, conversations: social.conversations) }
+    var unread: Int { inbox.unread }
 
     func post(_ key: String) -> Post? { catalog.postsByKey[key]?.applying(social) }
 

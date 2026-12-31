@@ -31,9 +31,9 @@ final class RepositoryTests: XCTestCase {
         let first = ArchiveRepository(files: files)
         let seed = try await first.bootstrap(using: server)
         XCTAssertEqual(seed.cached, false)
-        XCTAssertEqual(seed.social.favorites[11], 1)
+        XCTAssertEqual(seed.social.likes[11], 1)
         var changed = seed.social
-        changed.toggleFavorite(11)
+        changed.toggleLike(11)
         changed.profile.name = "Changed"
         try files.saveSocial(changed)
         let merged = try await first.update(using: server)
@@ -42,7 +42,7 @@ final class RepositoryTests: XCTestCase {
         let relaunched = ArchiveRepository(files: files)
         let cached = try await relaunched.bootstrap(using: server)
         XCTAssertTrue(cached.cached)
-        XCTAssertTrue(cached.social.favorites.isEmpty)
+        XCTAssertTrue(cached.social.likes.isEmpty)
         XCTAssertEqual(cached.social.profile.name, "Changed")
         XCTAssertEqual(cached.catalog.posts.map(\.messageID), [27])
         do {

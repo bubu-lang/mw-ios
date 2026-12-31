@@ -16,25 +16,32 @@ struct Timestamp: View {
     let seconds: Int
 
     var body: some View {
-        let date = Date(timeIntervalSince1970: Double(seconds))
-        Group {
-            if Calendar.current.isDateInToday(date) {
-                Text(date, style: .time)
-            } else {
-                Text(date, style: .date)
+        if seconds > 0 {
+            let date = Date(timeIntervalSince1970: Double(seconds))
+            Group {
+                if Calendar.current.isDateInToday(date) {
+                    Text(date, style: .time)
+                } else {
+                    Text(date, style: .date)
+                }
             }
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
     }
 }
 
 struct UnreadBadge: View {
     let count: Int
 
+    static func label(for count: Int) -> Text? {
+        guard count > 0 else { return nil }
+        return Text(count > 99 ? "99+" : String(count))
+    }
+
     var body: some View {
-        if count > 0 {
-            Text(count > 99 ? "99+" : String(count))
+        if let label = Self.label(for: count) {
+            label
                 .font(.caption2.bold()).monospacedDigit()
                 .foregroundStyle(.white)
                 .padding(.horizontal, 6).frame(minWidth: 19, minHeight: 19)

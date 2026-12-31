@@ -2,9 +2,9 @@ import SwiftUI
 
 struct Composer: View {
     let placeholder: String
+    @Binding var text: String
     let focus: FocusState<Bool>.Binding
     let send: (String) -> Void
-    @State private var text = ""
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 10) {

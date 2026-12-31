@@ -129,8 +129,11 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(restored.failure, .network)
         XCTAssertEqual(restored.catalog.posts.count, 3)
         XCTAssertEqual(restored.unread, 3)
+        XCTAssertEqual(restored.inbox.unread, restored.unread)
+        XCTAssertEqual(restored.inbox.notificationUnread, 2)
         restored.change { $0.markConversationRead(1) }
         XCTAssertEqual(restored.unread, 2)
+        XCTAssertEqual(restored.inbox.notificationUnread, restored.unread)
         let catalog = restored.catalog
         restored.change { $0.markAllRead(in: catalog) }
         XCTAssertEqual(restored.unread, 0)

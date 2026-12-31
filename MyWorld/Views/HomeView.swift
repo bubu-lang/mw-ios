@@ -10,51 +10,65 @@ struct HomeView: View {
     @State private var visible = false
 
     var body: some View {
-        let ids = following ? Set(store.social.follows.keys) : nil
-        PagedFeed(query: FeedQuery(topics: ids)) { posts, trigger in
-            ZStack(alignment: .top) {
-                if !posts.isEmpty { Color.black }
-                ScrollView(.vertical) {
-                    LazyVStack(spacing: 0) {
-                        if posts.isEmpty {
-                            empty.containerRelativeFrame([.horizontal, .vertical])
-                        }
-                        ForEach(posts) { post in
-                            let focused = post.id == (position ?? posts.first?.id)
-                            HomeCard(post: post, active: selected && visible && focused,
-                                     allowPlayback: comments == nil) {
-                                comments = post
-                            }
-                            .containerRelativeFrame([.horizontal, .vertical])
-                            .id(post.id)
-                            .onAppear { trigger.appeared(post.id) }
-                        }
-                    }
-                    .scrollTargetLayout()
+        let ids = following ? store.catalog.relations(for: Me.localID, social: store.social).outgoing : nil
+        GeometryReader { safe in
+            // Capture the status and tab bar clearances before expanding the
+            // paging viewport. Only the controls need to respect those bars.
+            let insets = HomeInsets(top: safe.safeAreaInsets.top, bottom: safe.safeAreaInsets.bottom,
+                                    leading: safe.safeAreaInsets.leading, trailing: safe.safeAreaInsets.trailing)
+            PagedFeed(query: FeedQuery(topics: ids)) { posts, trigger in
+                GeometryReader { viewport in
+                    pages(posts, trigger: trigger, size: viewport.size, insets: insets)
                 }
-                .scrollTargetBehavior(.paging)
-                .scrollPosition(id: $position, anchor: .center)
-                .scrollIndicators(.hidden)
-                .scrollBounceBehavior(.always)
-                .refreshable { await store.refresh() }
-                .onChange(of: posts.map(\.id)) { _, keys in
-                    if let position, !keys.contains(position) { self.position = keys.first }
-                }
-                sourcePicker(overMedia: !posts.isEmpty)
             }
+            .id(following)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.black)
+            .environment(\.colorScheme, .dark)
+            .ignoresSafeArea(.container, edges: .all)
         }
-        .id(following)
+        // Outside the expanded viewport, the system already positions this
+        // overlay below the notch and any connection-error banner.
+        .overlay(alignment: .top) { sourcePicker }
         .toolbar(.hidden, for: .navigationBar)
+        .toolbarColorScheme(.dark, for: .navigationBar)
         .onAppear { visible = true }
         .onDisappear { visible = false }
-        .sheet(item: $comments) { post in
-            CommentsSheet(groupKey: post.id)
+        .commentsSheet($comments)
+    }
+
+    private func pages(_ posts: [Post], trigger: PageTrigger, size: CGSize, insets: HomeInsets) -> some View {
+        ScrollView(.vertical) {
+            LazyVStack(spacing: 0) {
+                if posts.isEmpty {
+                    empty.frame(width: size.width, height: size.height)
+                }
+                ForEach(posts) { post in
+                    let focused = post.id == (position ?? posts.first?.id)
+                    HomeCard(post: post, insets: insets, active: selected && visible && focused,
+                             allowPlayback: comments == nil) {
+                        comments = post
+                    }
+                    .frame(width: size.width, height: size.height)
+                    .id(post.id)
+                    .onAppear { trigger.appeared(post.id) }
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .contentMargins(.all, 0, for: .scrollContent)
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: $position, anchor: .center)
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.always)
+        .refreshable { await store.refresh() }
+        .onChange(of: posts.map(\.id)) { _, keys in
+            if let position, !keys.contains(position) { self.position = keys.first }
         }
     }
 
-    private func sourcePicker(overMedia: Bool) -> some View {
-        let ink = overMedia ? Color.white : Color.primary
-        return HStack(spacing: 26) {
+    private var sourcePicker: some View {
+        HStack(spacing: 22) {
             ForEach([false, true], id: \.self) { value in
                 Button {
                     guard following != value else { return }
@@ -64,23 +78,36 @@ struct HomeView: View {
                     VStack(spacing: 6) {
                         Text(value ? "关注" : "推荐")
                             .font(.headline)
-                            .foregroundStyle(ink.opacity(following == value ? 1 : 0.7))
-                        Capsule().fill(ink).frame(width: 20, height: 3)
+                            .foregroundStyle(.white.opacity(following == value ? 1 : 0.75))
+                        Capsule().fill(.white).frame(width: 22, height: 3)
                             .opacity(following == value ? 1 : 0)
                     }
                     .frame(minWidth: 48, minHeight: 48)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .accessibilityAddTraits(following == value ? .isSelected : [])
             }
         }
-        .shadow(radius: overMedia ? 4 : 0)
         .frame(maxWidth: .infinity)
-        .padding(.bottom, 18)
-        .background {
-            if overMedia {
-                LinearGradient(colors: [.black.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom)
-                    .allowsHitTesting(false)
+        .overlay(alignment: .trailing) {
+            NavigationLink(value: Route.search) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 23, weight: .semibold))
+                    .frame(width: 48, height: 48)
+                    .foregroundStyle(.white)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("搜索账号和内容")
+            .padding(.trailing, 8)
+        }
+        .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
+        .padding(.bottom, 30)
+        .background {
+            LinearGradient(colors: [.black.opacity(0.62), .clear], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea(.container, edges: .top)
+                .allowsHitTesting(false)
         }
     }
 
@@ -94,6 +121,7 @@ struct HomeView: View {
                 Text("下拉刷新试试").font(.callout)
             }
         }
+        .foregroundStyle(.white).tint(.white)
     }
 }
 
@@ -101,6 +129,7 @@ struct HomeView: View {
 private struct HomeCard: View {
     @Environment(WorldStore.self) private var store
     let post: Post
+    let insets: HomeInsets
     let active: Bool
     let allowPlayback: Bool
     let comment: () -> Void
@@ -108,13 +137,8 @@ private struct HomeCard: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            MediaGallery(post: post, active: active, allowPlayback: allowPlayback, doubleTap: like)
-            LinearGradient(stops: [
-                .init(color: .clear, location: 0),
-                .init(color: .black.opacity(0.68), location: 0.85),
-                .init(color: .clear, location: 1)
-            ], startPoint: .top, endPoint: .bottom)
-                .frame(height: 220).padding(.bottom, 8).allowsHitTesting(false)
+            MediaGallery(post: post, active: active, allowPlayback: allowPlayback,
+                         homeInsets: insets, doubleTap: like)
             HStack(alignment: .bottom, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
                     NavigationLink(value: Route.account(post.topicID)) {
@@ -129,9 +153,12 @@ private struct HomeCard: View {
                 .foregroundStyle(.white)
                 .shadow(radius: 3)
                 Spacer(minLength: 0)
-                PostActions(post: post, vertical: true, comment: comment).shadow(radius: 4)
+                PostActions(post: post, vertical: true, comment: comment)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .shadow(radius: 4)
             }
-            .padding(.leading, 18).padding(.trailing, 12).padding(.bottom, 44)
+            .padding(.leading, insets.leading + 18).padding(.trailing, insets.trailing + 12)
+            .padding(.bottom, insets.bottom + 42)
         }
         .overlay {
             if burst > 0 {

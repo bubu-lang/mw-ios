@@ -7,6 +7,7 @@ struct RemoteImage: View {
     var mode: ContentMode = .fit
     var zoomable = false
     var decorative = false
+    var onImageSize: ((CGSize) -> Void)?
     @State private var bitmap: UIImage?
     @State private var failed = false
     @State private var attempt = 0
@@ -67,6 +68,7 @@ struct RemoteImage: View {
                 let image = try await store.images.image(for: source)
                 try Task.checkCancellation()
                 bitmap = image
+                onImageSize?(image.size)
             } catch {
                 if !Task.isCancelled { failed = true }
             }
@@ -77,11 +79,13 @@ struct RemoteImage: View {
 @MainActor
 struct MediaBackdrop: View {
     let media: Media
+    var usePhoto = false
 
     var body: some View {
         Color.black.overlay {
             if media.kind == .image || media.hasThumb {
-                RemoteImage(source: .thumbnail(media.id, .medium), mode: .fill, decorative: true)
+                RemoteImage(source: usePhoto ? .photo(media.id) : .thumbnail(media.id, .medium),
+                            mode: .fill, decorative: true)
                     .blur(radius: 28, opaque: true)
                     .opacity(0.52)
             } else {
@@ -98,11 +102,13 @@ struct MediaBackdrop: View {
 struct CoverImage: View {
     let media: Media
     var width: ImageSource.Width = .medium
+    var mode: ContentMode = .fit
+    var onImageSize: ((CGSize) -> Void)?
 
     var body: some View {
         Color.surface.overlay {
             if media.kind == .image || media.hasThumb {
-                RemoteImage(source: .thumbnail(media.id, width))
+                RemoteImage(source: .thumbnail(media.id, width), mode: mode, onImageSize: onImageSize)
             } else {
                 Image(systemName: media.kind == .audio ? "waveform" : "video")
                     .font(.title).foregroundStyle(.secondary)

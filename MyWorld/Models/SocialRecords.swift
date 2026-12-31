@@ -75,7 +75,19 @@ struct Conversation: Identifiable {
     let unread: Int
 }
 
+struct Inbox {
+    let notifications: [Notice]
+    let conversations: [Conversation]
+
+    var notificationUnread: Int { notifications.filter { !$0.read }.count }
+    var unread: Int { conversations.reduce(notificationUnread) { $0 + $1.unread } }
+}
+
 struct Notice: Identifiable, Codable {
+    enum Category: String, CaseIterable {
+        case posts = "关注动态", interactions = "互动消息", system = "系统通知"
+    }
+
     let id: String
     let kind: String
     let topicID: Int?
@@ -83,6 +95,14 @@ struct Notice: Identifiable, Codable {
     let text: String
     let created: Int
     var read: Bool
+
+    var category: Category {
+        switch kind {
+        case "post": return .posts
+        case "like", "comment", "follow", "reply": return .interactions
+        default: return .system
+        }
+    }
 
     enum CodingKeys: String, CodingKey {
         case id, kind, topicID = "topic_id", groupKey = "group_key", text, created, read
@@ -125,7 +145,7 @@ struct SocialSeed: Decodable {
     }
 
     let likes: [Entry]?
-    let favorites: [Entry]?
+    let legacyLikes: [Entry]?
     let follows: [Entry]?
     let history: [Entry]?
     let comments: [Comment]?
@@ -135,7 +155,9 @@ struct SocialSeed: Decodable {
     let profile: Profile?
 
     enum CodingKeys: String, CodingKey {
-        case likes, favorites, follows, history, comments, messages, notifications, profile
+        case likes, follows, history, comments, messages, notifications, profile
+        // Import-only alias for older index seeds. SocialState merges it into likes.
+        case legacyLikes = "favorites"
         case customTitles = "custom_titles"
     }
 }

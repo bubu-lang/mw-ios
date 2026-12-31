@@ -8,14 +8,15 @@ enum Route: Hashable {
     case contacts(ContactFilter)
     case collection(CollectionFilter)
     case notices
+    case search
 }
 
 enum ContactFilter: String, Hashable {
-    case following = "我的关注", followers = "我的粉丝", all = "全部账号", compose = "选择私信账号"
+    case following = "我的关注", all = "全部账号", compose = "选择私信账号"
 }
 
 enum CollectionFilter: String, Hashable {
-    case likes = "点赞", favorites = "收藏", history = "播放历史", comments = "我的评论"
+    case likes = "点赞", history = "播放历史", comments = "我的评论"
 }
 
 private enum MainTab: Hashable { case home, timeline, discover, messages, me }
@@ -28,18 +29,19 @@ struct WorldTabs: View {
     var body: some View {
         @Bindable var store = store
         TabView(selection: $tab) {
-            TabStack { HomeView(selected: tab == .home) }
+            TabStack(immersive: true) { HomeView(selected: tab == .home) }
                 .tabItem { Label("首页", systemImage: "house.fill") }.tag(MainTab.home)
-            TabStack { TimelineViewPage() }
+            TabStack { TimelineViewPage(selected: tab == .timeline) }
                 .tabItem { Label("动态", systemImage: "text.bubble.fill") }.tag(MainTab.timeline)
             TabStack { DiscoverView() }
                 .tabItem { Label("发现", systemImage: "safari.fill") }.tag(MainTab.discover)
             TabStack { MessagesView() }
                 .tabItem { Label("消息", systemImage: "message.fill") }
-                .badge(store.unread).tag(MainTab.messages)
+                .badge(UnreadBadge.label(for: store.unread)).tag(MainTab.messages)
             TabStack { ProfileView(topicID: 0) }
                 .tabItem { Label("我的", systemImage: "person.fill") }.tag(MainTab.me)
         }
+        .tint(tab == .home ? .white : .ocean)
         .alert("本机更改尚未保存", isPresented: $store.saveFailed) {
             Button("重试") { store.persist() }
             Button("稍后", role: .cancel) {}
@@ -52,14 +54,17 @@ struct WorldTabs: View {
 @MainActor
 private struct TabStack<Content: View>: View {
     @Environment(WorldStore.self) private var store
+    var immersive = false
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         NavigationStack {
             content()
                 .navigationDestination(for: Route.self) { Destination(route: $0) }
-                .toolbarBackground(.visible, for: .tabBar)
+                .toolbarBackground(immersive ? .hidden : .visible, for: .tabBar)
+                .toolbarColorScheme(immersive ? .dark : nil, for: .tabBar)
         }
+        .tint(.ocean)
         .safeAreaInset(edge: .top, spacing: 0) {
             if let failure = store.failure {
                 HStack {
@@ -89,6 +94,7 @@ struct Destination: View {
             case .contacts(let filter): ContactsView(filter: filter)
             case .collection(let filter): CollectionView(filter: filter)
             case .notices: NotificationsView()
+            case .search: SearchView()
             }
         }
         .toolbar(.visible, for: .navigationBar)
