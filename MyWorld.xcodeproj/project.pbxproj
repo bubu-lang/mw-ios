@@ -1,0 +1,874 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A00000000000000000000008 /* Assets.xcassets in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000007 /* Assets.xcassets */;
+		};
+		A0000000000000000000000A /* AccountComponents.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000009 /* AccountComponents.swift */;
+		};
+		A0000000000000000000000C /* Composer.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A0000000000000000000000B /* Composer.swift */;
+		};
+		A0000000000000000000000E /* MediaGallery.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A0000000000000000000000D /* MediaGallery.swift */;
+		};
+		A00000000000000000000010 /* PagedFeed.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A0000000000000000000000F /* PagedFeed.swift */;
+		};
+		A00000000000000000000012 /* PlayerView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000011 /* PlayerView.swift */;
+		};
+		A00000000000000000000014 /* PostActions.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000013 /* PostActions.swift */;
+		};
+		A00000000000000000000016 /* PostGrid.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000015 /* PostGrid.swift */;
+		};
+		A00000000000000000000018 /* RemoteImage.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000017 /* RemoteImage.swift */;
+		};
+		A0000000000000000000001A /* Style.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000019 /* Style.swift */;
+		};
+		A0000000000000000000001C /* ZoomImage.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A0000000000000000000001B /* ZoomImage.swift */;
+		};
+		A0000000000000000000001F /* Archive.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A0000000000000000000001E /* Archive.swift */;
+		};
+		A00000000000000000000021 /* Catalog.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000020 /* Catalog.swift */;
+		};
+		A00000000000000000000023 /* Feed.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000022 /* Feed.swift */;
+		};
+		A00000000000000000000025 /* SocialRecords.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000024 /* SocialRecords.swift */;
+		};
+		A00000000000000000000027 /* SocialState.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000026 /* SocialState.swift */;
+		};
+		A0000000000000000000002A /* MyWorldApp.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000029 /* MyWorldApp.swift */;
+		};
+		A0000000000000000000002C /* ArchiveClient.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A0000000000000000000002B /* ArchiveClient.swift */;
+		};
+		A0000000000000000000002E /* ImagePipeline.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A0000000000000000000002D /* ImagePipeline.swift */;
+		};
+		A00000000000000000000030 /* Keychain.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A0000000000000000000002F /* Keychain.swift */;
+		};
+		A00000000000000000000032 /* LocalFiles.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000031 /* LocalFiles.swift */;
+		};
+		A00000000000000000000034 /* SessionController.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000033 /* SessionController.swift */;
+		};
+		A00000000000000000000036 /* WorldStore.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000035 /* WorldStore.swift */;
+		};
+		A00000000000000000000039 /* ChatView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000038 /* ChatView.swift */;
+		};
+		A0000000000000000000003B /* CollectionView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A0000000000000000000003A /* CollectionView.swift */;
+		};
+		A0000000000000000000003D /* CommentsView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A0000000000000000000003C /* CommentsView.swift */;
+		};
+		A0000000000000000000003F /* ContactsView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A0000000000000000000003E /* ContactsView.swift */;
+		};
+		A00000000000000000000041 /* DiscoverView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000040 /* DiscoverView.swift */;
+		};
+		A00000000000000000000043 /* HomeView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000042 /* HomeView.swift */;
+		};
+		A00000000000000000000045 /* LoginView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000044 /* LoginView.swift */;
+		};
+		A00000000000000000000047 /* MessagesView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000046 /* MessagesView.swift */;
+		};
+		A00000000000000000000049 /* NotificationsView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000048 /* NotificationsView.swift */;
+		};
+		A0000000000000000000004B /* PostDetailView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A0000000000000000000004A /* PostDetailView.swift */;
+		};
+		A0000000000000000000004D /* ProfileView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A0000000000000000000004C /* ProfileView.swift */;
+		};
+		A0000000000000000000004F /* TimelineView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A0000000000000000000004E /* TimelineView.swift */;
+		};
+		A00000000000000000000051 /* WorldTabs.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000050 /* WorldTabs.swift */;
+		};
+		A00000000000000000000055 /* ArchiveTests.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000054 /* ArchiveTests.swift */;
+		};
+		A00000000000000000000057 /* ClientTests.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000056 /* ClientTests.swift */;
+		};
+		A00000000000000000000059 /* FeedTests.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A00000000000000000000058 /* FeedTests.swift */;
+		};
+		A0000000000000000000005B /* RepositoryTests.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A0000000000000000000005A /* RepositoryTests.swift */;
+		};
+		A0000000000000000000005D /* SocialTests.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A0000000000000000000005C /* SocialTests.swift */;
+		};
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A00000000000000000000060 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A00000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A00000000000000000000002;
+			remoteInfo = MyWorld;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		A00000000000000000000005 /* MyWorld.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = MyWorld.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		A00000000000000000000006 /* MyWorldTests.xctest */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = MyWorldTests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		A00000000000000000000007 /* Assets.xcassets */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = folder.assetcatalog;
+			path = Assets.xcassets;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000009 /* AccountComponents.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = AccountComponents.swift;
+			sourceTree = "<group>";
+		};
+		A0000000000000000000000B /* Composer.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Composer.swift;
+			sourceTree = "<group>";
+		};
+		A0000000000000000000000D /* MediaGallery.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = MediaGallery.swift;
+			sourceTree = "<group>";
+		};
+		A0000000000000000000000F /* PagedFeed.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = PagedFeed.swift;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000011 /* PlayerView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = PlayerView.swift;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000013 /* PostActions.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = PostActions.swift;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000015 /* PostGrid.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = PostGrid.swift;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000017 /* RemoteImage.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = RemoteImage.swift;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000019 /* Style.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Style.swift;
+			sourceTree = "<group>";
+		};
+		A0000000000000000000001B /* ZoomImage.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = ZoomImage.swift;
+			sourceTree = "<group>";
+		};
+		A0000000000000000000001E /* Archive.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Archive.swift;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000020 /* Catalog.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Catalog.swift;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000022 /* Feed.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Feed.swift;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000024 /* SocialRecords.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = SocialRecords.swift;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000026 /* SocialState.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = SocialState.swift;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000029 /* MyWorldApp.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = MyWorldApp.swift;
+			sourceTree = "<group>";
+		};
+		A0000000000000000000002B /* ArchiveClient.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = ArchiveClient.swift;
+			sourceTree = "<group>";
+		};
+		A0000000000000000000002D /* ImagePipeline.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = ImagePipeline.swift;
+			sourceTree = "<group>";
+		};
+		A0000000000000000000002F /* Keychain.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Keychain.swift;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000031 /* LocalFiles.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = LocalFiles.swift;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000033 /* SessionController.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = SessionController.swift;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000035 /* WorldStore.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = WorldStore.swift;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000038 /* ChatView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = ChatView.swift;
+			sourceTree = "<group>";
+		};
+		A0000000000000000000003A /* CollectionView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = CollectionView.swift;
+			sourceTree = "<group>";
+		};
+		A0000000000000000000003C /* CommentsView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = CommentsView.swift;
+			sourceTree = "<group>";
+		};
+		A0000000000000000000003E /* ContactsView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = ContactsView.swift;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000040 /* DiscoverView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = DiscoverView.swift;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000042 /* HomeView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = HomeView.swift;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000044 /* LoginView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = LoginView.swift;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000046 /* MessagesView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = MessagesView.swift;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000048 /* NotificationsView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = NotificationsView.swift;
+			sourceTree = "<group>";
+		};
+		A0000000000000000000004A /* PostDetailView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = PostDetailView.swift;
+			sourceTree = "<group>";
+		};
+		A0000000000000000000004C /* ProfileView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = ProfileView.swift;
+			sourceTree = "<group>";
+		};
+		A0000000000000000000004E /* TimelineView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = TimelineView.swift;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000050 /* WorldTabs.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = WorldTabs.swift;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000054 /* ArchiveTests.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = ArchiveTests.swift;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000056 /* ClientTests.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = ClientTests.swift;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000058 /* FeedTests.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = FeedTests.swift;
+			sourceTree = "<group>";
+		};
+		A0000000000000000000005A /* RepositoryTests.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = RepositoryTests.swift;
+			sourceTree = "<group>";
+		};
+		A0000000000000000000005C /* SocialTests.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = SocialTests.swift;
+			sourceTree = "<group>";
+		};
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A00000000000000000000063 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000069 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A0000000000000000000001D /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000009 /* AccountComponents.swift */,
+				A0000000000000000000000B /* Composer.swift */,
+				A0000000000000000000000D /* MediaGallery.swift */,
+				A0000000000000000000000F /* PagedFeed.swift */,
+				A00000000000000000000011 /* PlayerView.swift */,
+				A00000000000000000000013 /* PostActions.swift */,
+				A00000000000000000000015 /* PostGrid.swift */,
+				A00000000000000000000017 /* RemoteImage.swift */,
+				A00000000000000000000019 /* Style.swift */,
+				A0000000000000000000001B /* ZoomImage.swift */,
+			);
+			path = Components;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000028 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				A0000000000000000000001E /* Archive.swift */,
+				A00000000000000000000020 /* Catalog.swift */,
+				A00000000000000000000022 /* Feed.swift */,
+				A00000000000000000000024 /* SocialRecords.swift */,
+				A00000000000000000000026 /* SocialState.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000037 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				A0000000000000000000002B /* ArchiveClient.swift */,
+				A0000000000000000000002D /* ImagePipeline.swift */,
+				A0000000000000000000002F /* Keychain.swift */,
+				A00000000000000000000031 /* LocalFiles.swift */,
+				A00000000000000000000033 /* SessionController.swift */,
+				A00000000000000000000035 /* WorldStore.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000052 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000038 /* ChatView.swift */,
+				A0000000000000000000003A /* CollectionView.swift */,
+				A0000000000000000000003C /* CommentsView.swift */,
+				A0000000000000000000003E /* ContactsView.swift */,
+				A00000000000000000000040 /* DiscoverView.swift */,
+				A00000000000000000000042 /* HomeView.swift */,
+				A00000000000000000000044 /* LoginView.swift */,
+				A00000000000000000000046 /* MessagesView.swift */,
+				A00000000000000000000048 /* NotificationsView.swift */,
+				A0000000000000000000004A /* PostDetailView.swift */,
+				A0000000000000000000004C /* ProfileView.swift */,
+				A0000000000000000000004E /* TimelineView.swift */,
+				A00000000000000000000050 /* WorldTabs.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000053 /* MyWorld */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000007 /* Assets.xcassets */,
+				A0000000000000000000001D /* Components */,
+				A00000000000000000000028 /* Models */,
+				A00000000000000000000029 /* MyWorldApp.swift */,
+				A00000000000000000000037 /* Services */,
+				A00000000000000000000052 /* Views */,
+			);
+			path = MyWorld;
+			sourceTree = "<group>";
+		};
+		A0000000000000000000005E /* MyWorldTests */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000054 /* ArchiveTests.swift */,
+				A00000000000000000000056 /* ClientTests.swift */,
+				A00000000000000000000058 /* FeedTests.swift */,
+				A0000000000000000000005A /* RepositoryTests.swift */,
+				A0000000000000000000005C /* SocialTests.swift */,
+			);
+			path = MyWorldTests;
+			sourceTree = "<group>";
+		};
+		A0000000000000000000005F /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000005 /* MyWorld.app */,
+				A00000000000000000000006 /* MyWorldTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000004 = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000053 /* MyWorld */,
+				A0000000000000000000005E /* MyWorldTests */,
+				A0000000000000000000005F /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A00000000000000000000002 /* MyWorld */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000067 /* Build configuration list for PBXNativeTarget "MyWorld" */;
+			buildPhases = (
+				A00000000000000000000062 /* Sources */,
+				A00000000000000000000063 /* Frameworks */,
+				A00000000000000000000064 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MyWorld;
+			productName = MyWorld;
+			productReference = A00000000000000000000005 /* MyWorld.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A00000000000000000000003 /* MyWorldTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A0000000000000000000006D /* Build configuration list for PBXNativeTarget "MyWorldTests" */;
+			buildPhases = (
+				A00000000000000000000068 /* Sources */,
+				A00000000000000000000069 /* Frameworks */,
+				A0000000000000000000006A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A00000000000000000000061 /* PBXTargetDependency */,
+			);
+			name = MyWorldTests;
+			productName = MyWorldTests;
+			productReference = A00000000000000000000006 /* MyWorldTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A00000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = { A00000000000000000000002 = { CreatedOnToolsVersion = 15.0; }; A00000000000000000000003 = { CreatedOnToolsVersion = 15.0; TestTargetID = A00000000000000000000002; }; };
+			};
+			buildConfigurationList = A00000000000000000000070 /* Build configuration list for PBXProject "MyWorld" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				"zh-Hans",
+				en,
+				Base,
+			);
+			mainGroup = A00000000000000000000004;
+			productRefGroup = A0000000000000000000005F /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A00000000000000000000002 /* MyWorld */,
+				A00000000000000000000003 /* MyWorldTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A00000000000000000000064 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A00000000000000000000008 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A0000000000000000000006A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A00000000000000000000062 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A0000000000000000000000A /* AccountComponents.swift in Sources */,
+				A0000000000000000000000C /* Composer.swift in Sources */,
+				A0000000000000000000000E /* MediaGallery.swift in Sources */,
+				A00000000000000000000010 /* PagedFeed.swift in Sources */,
+				A00000000000000000000012 /* PlayerView.swift in Sources */,
+				A00000000000000000000014 /* PostActions.swift in Sources */,
+				A00000000000000000000016 /* PostGrid.swift in Sources */,
+				A00000000000000000000018 /* RemoteImage.swift in Sources */,
+				A0000000000000000000001A /* Style.swift in Sources */,
+				A0000000000000000000001C /* ZoomImage.swift in Sources */,
+				A0000000000000000000001F /* Archive.swift in Sources */,
+				A00000000000000000000021 /* Catalog.swift in Sources */,
+				A00000000000000000000023 /* Feed.swift in Sources */,
+				A00000000000000000000025 /* SocialRecords.swift in Sources */,
+				A00000000000000000000027 /* SocialState.swift in Sources */,
+				A0000000000000000000002A /* MyWorldApp.swift in Sources */,
+				A0000000000000000000002C /* ArchiveClient.swift in Sources */,
+				A0000000000000000000002E /* ImagePipeline.swift in Sources */,
+				A00000000000000000000030 /* Keychain.swift in Sources */,
+				A00000000000000000000032 /* LocalFiles.swift in Sources */,
+				A00000000000000000000034 /* SessionController.swift in Sources */,
+				A00000000000000000000036 /* WorldStore.swift in Sources */,
+				A00000000000000000000039 /* ChatView.swift in Sources */,
+				A0000000000000000000003B /* CollectionView.swift in Sources */,
+				A0000000000000000000003D /* CommentsView.swift in Sources */,
+				A0000000000000000000003F /* ContactsView.swift in Sources */,
+				A00000000000000000000041 /* DiscoverView.swift in Sources */,
+				A00000000000000000000043 /* HomeView.swift in Sources */,
+				A00000000000000000000045 /* LoginView.swift in Sources */,
+				A00000000000000000000047 /* MessagesView.swift in Sources */,
+				A00000000000000000000049 /* NotificationsView.swift in Sources */,
+				A0000000000000000000004B /* PostDetailView.swift in Sources */,
+				A0000000000000000000004D /* ProfileView.swift in Sources */,
+				A0000000000000000000004F /* TimelineView.swift in Sources */,
+				A00000000000000000000051 /* WorldTabs.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000068 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A00000000000000000000055 /* ArchiveTests.swift in Sources */,
+				A00000000000000000000057 /* ClientTests.swift in Sources */,
+				A00000000000000000000059 /* FeedTests.swift in Sources */,
+				A0000000000000000000005B /* RepositoryTests.swift in Sources */,
+				A0000000000000000000005D /* SocialTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A00000000000000000000061 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A00000000000000000000002 /* MyWorld */;
+			targetProxy = A00000000000000000000060 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		A00000000000000000000065 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.MyWorld;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_KEY_CFBundleDisplayName = "我的世界";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+			};
+			name = Debug;
+		};
+		A00000000000000000000066 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.MyWorld;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_KEY_CFBundleDisplayName = "我的世界";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+			};
+			name = Release;
+		};
+		A0000000000000000000006B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.MyWorldTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MyWorld.app/MyWorld";
+			};
+			name = Debug;
+		};
+		A0000000000000000000006C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.MyWorldTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MyWorld.app/MyWorld";
+			};
+			name = Release;
+		};
+		A0000000000000000000006E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+			};
+			name = Debug;
+		};
+		A0000000000000000000006F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A00000000000000000000067 /* Build configuration list for PBXNativeTarget "MyWorld" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000065 /* Debug */,
+				A00000000000000000000066 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A0000000000000000000006D /* Build configuration list for PBXNativeTarget "MyWorldTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A0000000000000000000006B /* Debug */,
+				A0000000000000000000006C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A00000000000000000000070 /* Build configuration list for PBXProject "MyWorld" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A0000000000000000000006E /* Debug */,
+				A0000000000000000000006F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A00000000000000000000001 /* Project object */;
+}

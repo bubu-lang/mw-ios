@@ -1,0 +1,48 @@
+name: iOS build and tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate project files
+        run: |
+          python3 -B Scripts/verify.py
+          plutil -lint MyWorld.xcodeproj/project.pbxproj
+          xcodebuild -version
+          xcodebuild -list -project MyWorld.xcodeproj
+      - name: Build for iPhone without signing
+        run: |
+          xcodebuild -project MyWorld.xcodeproj -scheme MyWorld \
+            -destination 'generic/platform=iOS' -configuration Release \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Run unit tests on an installed iPhone simulator
+        run: |
+          device="$(python3 - <<'PY'
+          import json, subprocess
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "--json"]))
+          choices = []
+          for runtime, devices in data["devices"].items():
+              if ".iOS-" not in runtime:
+                  continue
+              version = tuple(map(int, runtime.split(".iOS-")[1].split("-")))
+              if version[0] >= 17:
+                  choices.extend((version, d["udid"]) for d in devices if d["name"].startswith("iPhone"))
+          if not choices:
+              raise SystemExit("No iPhone simulator with iOS 17+ is available")
+          print(max(choices)[1])
+          PY
+          )"
+          xcodebuild -project MyWorld.xcodeproj -scheme MyWorld -configuration Debug \
+            -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
+            CODE_SIGNING_ALLOWED=NO test

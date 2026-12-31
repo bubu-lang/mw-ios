@@ -1,0 +1,146 @@
+import Foundation
+
+enum CommentOrder: String, CaseIterable {
+    case newest = "最新", hottest = "最热", oldest = "最早"
+}
+
+struct SocialState: Codable {
+    var profile = Profile()
+    var likes: [Int: Int] = [:]
+    var favorites: [Int: Int] = [:]
+    var follows: [Int: Int] = [:]
+    var history: [Int: PlayRecord] = [:]
+    var comments: [String: [Comment]] = [:]
+    var likedComments: Set<String> = []
+    var messages: [Int: [DirectMessage]] = [:]
+    var localNotices: [Notice] = []
+    var readNotices: Set<String> = []
+    var customTitles: [String: String] = [:]
+
+    init(seed: SocialSeed? = nil) {
+        guard let seed else { return }
+        profile = seed.profile ?? Profile()
+        for entry in seed.likes ?? [] {
+            if let id = entry.messageID { likes[id] = entry.created }
+        }
+        for entry in seed.favorites ?? [] {
+            if let id = entry.messageID { favorites[id] = entry.created }
+        }
+        for entry in seed.follows ?? [] {
+            if let id = entry.topicID { follows[id] = entry.created }
+        }
+        for entry in seed.history ?? [] {
+            if let id = entry.messageID {
+                history[id] = PlayRecord(playedAt: entry.playedAt, count: entry.count)
+            }
+        }
+        comments = Dictionary(grouping: seed.comments ?? [], by: \.groupKey)
+        let chronological = (seed.messages ?? []).sorted { $0.created < $1.created }
+        messages = Dictionary(grouping: chronological, by: \.topicID)
+        for notice in seed.notifications ?? [] {
+            if notice.kind == "post", let topic = notice.topicID, let key = notice.groupKey {
+                if notice.read { readNotices.insert(Self.postNoticeID(topic, key)) }
+            } else {
+                localNotices.append(notice)
+            }
+        }
+        customTitles = (seed.customTitles ?? [:]).compactMapValues { $0.nonEmpty }
+    }
+
+    static var now: Int { Int(Date().timeIntervalSince1970) }
+
+    mutating func toggleLike(_ id: Int) { likes[id] = likes[id] == nil ? Self.now : nil }
+    mutating func toggleFavorite(_ id: Int) { favorites[id] = favorites[id] == nil ? Self.now : nil }
+    mutating func toggleFollow(_ id: Int) { follows[id] = follows[id] == nil ? Self.now : nil }
+
+    mutating func recordPlay(_ id: Int) {
+        history[id] = PlayRecord(playedAt: Self.now, count: (history[id]?.count ?? 0) + 1)
+    }
+
+    mutating func setTitle(_ title: String, for key: String) {
+        customTitles[key] = title.nonEmpty
+    }
+
+    mutating func addComment(_ text: String, to key: String) {
+        guard let body = text.nonEmpty else { return }
+        let comment = Comment(id: UUID().uuidString, groupKey: key, text: body, created: Self.now)
+        comments[key, default: []].append(comment)
+    }
+
+    mutating func deleteComment(_ comment: Comment) {
+        comments[comment.groupKey]?.removeAll { $0.id == comment.id }
+        likedComments.remove(comment.id)
+    }
+
+    mutating func toggleCommentLike(_ id: String) {
+        if !likedComments.insert(id).inserted { likedComments.remove(id) }
+    }
+
+    func comments(for key: String, order: CommentOrder) -> [Comment] {
+        let list = comments[key] ?? []
+        if order == .oldest { return list.sorted { $0.created < $1.created } }
+        return list.reversed().sorted {
+            if order == .hottest, likedComments.contains($0.id) != likedComments.contains($1.id) {
+                return likedComments.contains($0.id)
+            }
+            return $0.created > $1.created
+        }
+    }
+
+    mutating func send(_ text: String, to topicID: Int) {
+        guard let body = text.nonEmpty else { return }
+        let message = DirectMessage(id: UUID().uuidString, topicID: topicID, text: body,
+                                    mine: true, created: Self.now, read: true)
+        messages[topicID, default: []].append(message)
+    }
+
+    mutating func markConversationRead(_ topicID: Int) {
+        guard var list = messages[topicID] else { return }
+        for index in list.indices { list[index].read = true }
+        messages[topicID] = list
+    }
+
+    var conversations: [Conversation] {
+        messages.compactMap { topicID, list -> Conversation? in
+            guard let last = list.last else { return nil }
+            return Conversation(id: topicID, last: last, unread: list.filter { !$0.mine && !$0.read }.count)
+        }.sorted {
+            if $0.last.created == $1.last.created { return $0.id > $1.id }
+            return $0.last.created > $1.last.created
+        }
+    }
+
+    private static func postNoticeID(_ topicID: Int, _ key: String) -> String {
+        "post-\(topicID)-\(key)"
+    }
+
+    private func allNotices(in catalog: Catalog) -> [Notice] {
+        var notices = localNotices
+        for topicID in follows.keys {
+            guard let post = catalog.latestByTopic[topicID] else { continue }
+            let id = Self.postNoticeID(topicID, post.groupKey)
+            notices.append(Notice(id: id, kind: "post", topicID: topicID, groupKey: post.groupKey,
+                                  text: "发布了新作品", created: post.date, read: readNotices.contains(id)))
+        }
+        return notices
+    }
+
+    func notifications(in catalog: Catalog) -> [Notice] {
+        Array(allNotices(in: catalog).sorted {
+            $0.created == $1.created ? $0.id > $1.id : $0.created > $1.created
+        }.prefix(40))
+    }
+
+    mutating func markAllRead(in catalog: Catalog) {
+        let all = allNotices(in: catalog)
+        markRead(all)
+    }
+
+    mutating func markRead(_ notices: [Notice]) {
+        let ids = Set(notices.map(\.id))
+        readNotices.formUnion(ids)
+        for index in localNotices.indices where ids.contains(localNotices[index].id) {
+            localNotices[index].read = true
+        }
+    }
+}

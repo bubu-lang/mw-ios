@@ -1,0 +1,254 @@
+import AVFoundation
+import Combine
+import SwiftUI
+
+private final class PlayerSurface: UIView {
+    override class var layerClass: AnyClass { AVPlayerLayer.self }
+    var videoLayer: AVPlayerLayer? { layer as? AVPlayerLayer }
+}
+
+private struct VideoSurface: UIViewRepresentable {
+    let player: AVPlayer
+
+    func makeUIView(context: Context) -> PlayerSurface {
+        let view = PlayerSurface()
+        view.videoLayer?.videoGravity = .resizeAspect
+        view.videoLayer?.player = player
+        return view
+    }
+
+    func updateUIView(_ view: PlayerSurface, context: Context) {
+        view.videoLayer?.player = player
+    }
+
+    static func dismantleUIView(_ view: PlayerSurface, coordinator: ()) {
+        view.videoLayer?.player = nil
+    }
+}
+
+// This view exists only for the current item in the visible album.
+@MainActor
+struct PlayerView: View {
+    @Environment(WorldStore.self) private var store
+    let media: Media
+    let mayPlay: Bool
+    let doubleTap: () -> Void
+    @State private var player: AVPlayer?
+    @State private var paused = false
+    @State private var waiting = true
+    @State private var failed = false
+    @State private var recorded = false
+    @State private var position = 0.0
+    @State private var duration = 0.0
+    @State private var stalled = false
+    @State private var playbackID = 0
+    private let clock = Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        ZStack {
+            if media.kind == .video {
+                if let player { VideoSurface(player: player) }
+            } else {
+                VStack(spacing: 14) {
+                    Image(systemName: "waveform").font(.system(size: 78))
+                    Text(media.title).font(.headline).lineLimit(2)
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 42)
+                .offset(y: -90)
+            }
+            Color.clear.contentShape(Rectangle())
+                .gesture(TapGesture(count: 2).exclusively(before: TapGesture())
+                    .onEnded { gesture in
+                        switch gesture {
+                        case .first: doubleTap()
+                        case .second: toggle()
+                        }
+                    })
+                .accessibilityElement()
+                .accessibilityLabel(paused ? "播放" : "暂停")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { toggle() }
+            if failed || stalled {
+                Button(action: start) {
+                    Label(failed ? "播放失败，重试" : "缓冲时间较长，重试", systemImage: "arrow.clockwise")
+                        .padding(12).background(.black.opacity(0.65), in: Capsule())
+                }.buttonStyle(.plain).foregroundStyle(.white)
+            } else if paused {
+                Image(systemName: "play.fill").font(.system(size: 40))
+                    .foregroundStyle(.white).shadow(radius: 5)
+                    .allowsHitTesting(false)
+            } else if waiting {
+                ProgressView().tint(.white).controlSize(.large).allowsHitTesting(false)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if duration > 0 && !failed {
+                PlaybackBar(position: position, duration: duration, seek: seek)
+            }
+        }
+        .onAppear { if mayPlay && player == nil { start() } }
+        .onChange(of: store.revision) { _, _ in
+            if failed && mayPlay { start() }
+        }
+        .task(id: waiting && mayPlay && !paused && !failed ? playbackID : nil) {
+            stalled = false
+            guard waiting && mayPlay && !paused && !failed else { return }
+            do {
+                try await Task.sleep(for: .seconds(12))
+                stalled = true
+            } catch { return }
+        }
+        .onChange(of: mayPlay) { _, allowed in
+            if !allowed {
+                player?.pause()
+            } else if player == nil {
+                start()
+            } else if !paused && !failed {
+                player?.play()
+            }
+        }
+        .onDisappear(perform: stop)
+        .onReceive(clock) { _ in update() }
+        .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime)
+            .receive(on: RunLoop.main)) { note in
+            guard let player, owns(note), !failed else { return }
+            player.seek(to: .zero)
+            if mayPlay && !paused { player.play() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemFailedToPlayToEndTime)
+            .receive(on: RunLoop.main)) { note in
+            if owns(note) { fail() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemNewErrorLogEntry)
+            .receive(on: RunLoop.main)) { note in
+            if owns(note), forbidden { Task { await store.client.rejectPlayback() } }
+        }
+    }
+
+    private func owns(_ note: Notification) -> Bool {
+        guard let item = note.object as? AVPlayerItem else { return false }
+        return item === player?.currentItem
+    }
+
+    private var forbidden: Bool {
+        player?.currentItem?.errorLog()?.events.contains { $0.errorStatusCode == 403 } == true
+    }
+
+    private func start() {
+        guard mayPlay else { return }
+        stop()
+        playbackID += 1
+        paused = false
+        waiting = true
+        stalled = false
+        failed = false
+        recorded = false
+        position = 0
+        duration = media.duration
+        do {
+            let audio = AVAudioSession.sharedInstance()
+            try audio.setCategory(.playback, mode: .moviePlayback)
+            try audio.setActive(true)
+            let item = AVPlayerItem(asset: try store.client.asset(for: media.id))
+            let player = AVPlayer(playerItem: item)
+            self.player = player
+            player.isMuted = false
+            player.play()
+        } catch {
+            fail()
+        }
+    }
+
+    private func stop() {
+        player?.pause()
+        player?.replaceCurrentItem(with: nil)
+        player = nil
+    }
+
+    private func toggle() {
+        guard let player, mayPlay && !failed else { return }
+        paused.toggle()
+        if paused { player.pause() } else { player.play() }
+    }
+
+    private func seek(_ seconds: Double) {
+        position = seconds
+        player?.seek(to: CMTime(seconds: seconds, preferredTimescale: 600),
+                     toleranceBefore: .zero, toleranceAfter: .zero)
+    }
+
+    private func update() {
+        guard let player, let item = player.currentItem, !failed else { return }
+        if item.status == .failed || player.status == .failed {
+            fail()
+            return
+        }
+        guard mayPlay else { return }
+        let playing = player.timeControlStatus == .playing
+        waiting = !playing && !paused
+        if playing && !recorded {
+            recorded = true
+            store.change { $0.recordPlay(media.id) }
+        }
+        let total = item.duration.seconds
+        if total.isFinite, total > 0 { duration = total }
+        let current = item.currentTime().seconds
+        if current.isFinite { position = max(0, current) }
+    }
+
+    private func fail() {
+        guard !failed else { return }
+        failed = true
+        player?.pause()
+        if forbidden {
+            Task { await store.client.rejectPlayback() }
+        } else {
+            Task { await store.client.checkPlaybackAccess(media.id) }
+        }
+    }
+}
+
+private struct PlaybackBar: View {
+    let position: Double
+    let duration: Double
+    let seek: (Double) -> Void
+    @GestureState private var scrub: Double? = nil
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = max(1, proxy.size.width)
+            let fraction = max(0, min(1, (scrub ?? position) / duration))
+            ZStack(alignment: .bottomLeading) {
+                Rectangle().fill(.black.opacity(0.48))
+                Rectangle().fill(.white.opacity(0.32))
+                Rectangle().fill(.white).frame(width: width * CGFloat(fraction))
+            }
+            .frame(height: scrub == nil ? 3 : 7)
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .contentShape(Rectangle())
+            .highPriorityGesture(DragGesture(minimumDistance: 0)
+                .updating($scrub) { value, preview, _ in
+                    preview = Double(min(1, max(0, value.location.x / width))) * duration
+                }
+                .onEnded { value in
+                    seek(Double(min(1, max(0, value.location.x / width))) * duration)
+                })
+            .overlay(alignment: .bottom) {
+                if let scrub {
+                    Text("\(scrub.playbackTime) / \(duration.playbackTime)")
+                        .font(.callout.monospacedDigit()).foregroundStyle(.white)
+                        .padding(8).background(.black.opacity(0.65), in: Capsule())
+                        .offset(y: -30)
+                }
+            }
+        }
+        .frame(height: 38)
+        .accessibilityElement()
+        .accessibilityLabel("播放进度")
+        .accessibilityValue("\(position.playbackTime) / \(duration.playbackTime)")
+        .accessibilityAdjustableAction { direction in
+            seek(min(duration, max(0, position + (direction == .increment ? 10 : -10))))
+        }
+    }
+}
