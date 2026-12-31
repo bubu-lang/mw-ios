@@ -119,6 +119,7 @@ struct PlayerView: View {
     let mayPlay: Bool
     let video: VideoSource
     var homeInsets: HomeInsets? = nil
+    var homeCover: HomeWindow.Cover?
     let doubleTap: () -> Void
     @State private var player: AVPlayer?
     @State private var paused = false
@@ -196,27 +197,31 @@ struct PlayerView: View {
         .task(id: waiting && mayPlay && !paused && !failed ? playbackID : nil) {
             stalled = false
             guard waiting && mayPlay && !paused && !failed else { return }
+            let attempt = playbackID
             do {
                 try await Task.sleep(for: .seconds(12))
+                try Task.checkCancellation()
+                guard attempt == playbackID, waiting, !paused, !failed, let player,
+                      store.playback.owns(player), player.timeControlStatus != .playing else { return }
                 stalled = true
             } catch { return }
         }
         .onChange(of: mayPlay) { _, allowed in
             if !allowed {
-                player?.pause()
+                if let player { store.playback.pause(player) }
             } else if player == nil {
                 start()
-            } else if !paused && !failed {
-                player?.play()
+            } else if let player, !paused && !failed {
+                store.playback.resume(player)
             }
         }
         .onDisappear(perform: stop)
         .onReceive(clock) { _ in update() }
         .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime)
             .receive(on: RunLoop.main)) { note in
-            guard let player, owns(note), !failed else { return }
+            guard let player, owns(note), store.playback.owns(player), !failed else { return }
             player.seek(to: .zero)
-            if mayPlay && !paused { player.play() }
+            if mayPlay && !paused { store.playback.resume(player) }
         }
         .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemFailedToPlayToEndTime)
             .receive(on: RunLoop.main)) { note in
@@ -252,51 +257,55 @@ struct PlayerView: View {
             let audio = AVAudioSession.sharedInstance()
             try audio.setCategory(.playback, mode: .moviePlayback)
             try audio.setActive(true)
-            let item = AVPlayerItem(asset: try store.client.asset(for: media.id))
+            let owner = store.playback
+            let player = try owner.acquire(homeCover, mediaID: media.id, client: store.client)
+            guard let item = player.currentItem else { throw ServiceFailure.network }
             if media.kind == .video, homeInsets != nil, !media.hasThumb {
                 // Sample the existing stream once. No second asset or network request.
                 let output = AVPlayerItemVideoOutput(pixelBufferAttributes: nil)
                 item.add(output)
                 frameOutput = output
             }
-            let player = AVPlayer(playerItem: item)
             self.player = player
             if media.kind == .video { video.attach(player, for: media.id) }
-            player.isMuted = false
-            player.play()
+            owner.activate(player)
+            update()
         } catch {
             fail()
         }
     }
 
     private func stop() {
-        if let player { video.detach(player) }
+        if let player {
+            store.playback.release(player)
+            video.detach(player)
+        }
         frameOutput = nil
         backdrop = nil
-        player?.pause()
-        player?.replaceCurrentItem(with: nil)
         player = nil
     }
 
     private func toggle() {
         guard let player, mayPlay && !failed else { return }
         paused.toggle()
-        if paused { player.pause() } else { player.play() }
+        if paused { store.playback.pause(player) } else { store.playback.resume(player) }
     }
 
     private func seek(_ seconds: Double) {
         position = seconds
+        let tolerance = FeedPlayback.seekTolerance
         player?.seek(to: CMTime(seconds: seconds, preferredTimescale: 600),
-                     toleranceBefore: .zero, toleranceAfter: .zero)
+                     toleranceBefore: tolerance, toleranceAfter: tolerance)
     }
 
     private func update() {
-        guard let player, let item = player.currentItem, !failed else { return }
+        guard let player, store.playback.owns(player), let item = player.currentItem, !failed else { return }
         if item.status == .failed || player.status == .failed {
             fail()
             return
         }
         guard mayPlay else { return }
+        store.playback.update(player)
         let playing = player.timeControlStatus == .playing
         waiting = !playing && !paused
         if media.kind == .video {
@@ -330,7 +339,7 @@ struct PlayerView: View {
     private func fail() {
         guard !failed else { return }
         failed = true
-        player?.pause()
+        if let player { store.playback.pause(player) }
         if forbidden {
             Task { await store.client.rejectPlayback() }
         } else {

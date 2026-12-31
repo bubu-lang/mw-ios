@@ -6,6 +6,7 @@ import Observation
 final class WorldStore {
     let client: ArchiveClient
     let images: ImagePipeline
+    let playback = FeedPlayback()
     private let files: LocalFiles
     private let repository: ArchiveRepository
 

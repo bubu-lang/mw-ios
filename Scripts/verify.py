@@ -190,6 +190,8 @@ AVAudioSession AVFoundation AVPlayer AVPlayerItem AVPlayerItemDidPlayToEndTime
 AVPlayerItemFailedToPlayToEndTime AVPlayerItemNewErrorLogEntry AVPlayerItemVideoOutput AVPlayerLayer AVURLAsset
 AVURLAssetHTTPCookiesKey Any AnyClass AnyLayout App Array Bindable Binding Bool Bundle Button CFData
 CFDictionary CFString CFTypeRef CGFloat CGImageSourceCreateThumbnailAtIndex CGImageSourceCreateWithData
+CGImageSourceGetStatusAtIndex ObservationIgnored
+AVMutableComposition CancellationError CheckedContinuation Never Result UIGraphicsImageRenderer
 CGAffineTransform CGRect CGSize CIContext CIImage CMTime Calendar Capsule CaseIterable Circle Codable CodingKey Color Combine Content CoreImage
 ContentMode ContentUnavailableView Context Data Date Decodable Decoder DecodingError Dictionary Divider
 Double DragGesture Encodable Environment Equatable Error FileManager FocusState ForEach Form Foundation

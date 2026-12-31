@@ -19,8 +19,42 @@ enum ServiceFailure: Error, Equatable {
     }
 }
 
-// Never forward the manually attached Cookie to a redirected host.
+// Promotion may precede task creation (e.g. while the disk lookup is pending).
+// Keep it attached to this transfer instead of looking up every task with the same URL.
+actor ImagePriority {
+    private(set) var prefetch: Bool
+    private weak var task: URLSessionTask?
+
+    init(prefetch: Bool) { self.prefetch = prefetch }
+
+    func attach(_ task: URLSessionTask) {
+        self.task = task
+        task.priority = prefetch ? URLSessionTask.lowPriority : URLSessionTask.highPriority
+    }
+
+    func promote() {
+        prefetch = false
+        task?.priority = URLSessionTask.highPriority
+    }
+}
+
+// The session and all per-image delegates enforce the same redirect policy.
 private final class RedirectPolicy: NSObject, URLSessionTaskDelegate {
+    private let priority: ImagePriority?
+
+    init(priority: ImagePriority? = nil) {
+        self.priority = priority
+        super.init()
+    }
+
+    func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
+        guard let priority else { return }
+        if task.originalRequest?.networkServiceType == .background {
+            task.priority = URLSessionTask.lowPriority
+        }
+        Task { await priority.attach(task) }
+    }
+
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest,
@@ -29,8 +63,8 @@ private final class RedirectPolicy: NSObject, URLSessionTaskDelegate {
     }
 }
 
-enum ImageSource: Hashable {
-    enum Width: Int { case small = 208, medium = 416, large = 640 }
+enum ImageSource: Hashable, Sendable {
+    enum Width: Int, Sendable { case small = 208, medium = 416, large = 640 }
     case thumbnail(Int, Width)
     case photo(Int)
 
@@ -46,7 +80,11 @@ protocol ArchiveFetching: Sendable {
     func fetch(since: Int?) async throws -> ArchivePacket
 }
 
-final class ArchiveClient: ArchiveFetching, @unchecked Sendable {
+protocol ImageFetching: Sendable {
+    func imageData(_ source: ImageSource, priority: ImagePriority?) async throws -> Data
+}
+
+final class ArchiveClient: ArchiveFetching, ImageFetching, @unchecked Sendable {
     let id = UUID()
     private let credential: String
     private let session: URLSession
@@ -84,8 +122,12 @@ final class ArchiveClient: ArchiveFetching, @unchecked Sendable {
         return request
     }
 
-    private func get(_ path: String) async throws -> Data {
-        let (data, response) = try await session.data(for: request(path))
+    private func get(_ path: String, priority: ImagePriority? = nil) async throws -> Data {
+        var resource = try request(path)
+        if let priority, await priority.prefetch { resource.networkServiceType = .background }
+        try Task.checkCancellation()
+        let delegate = priority.map { RedirectPolicy(priority: $0) }
+        let (data, response) = try await session.data(for: resource, delegate: delegate)
         guard let http = response as? HTTPURLResponse else { throw ServiceFailure.network }
         if http.statusCode == 403 {
             await rejected(id)
@@ -103,8 +145,8 @@ final class ArchiveClient: ArchiveFetching, @unchecked Sendable {
         return packet
     }
 
-    func imageData(_ source: ImageSource) async throws -> Data {
-        try await get(source.path)
+    func imageData(_ source: ImageSource, priority: ImagePriority? = nil) async throws -> Data {
+        try await get(source.path, priority: priority)
     }
 
     // AVFoundation owns Range negotiation. Use its public cookie option to

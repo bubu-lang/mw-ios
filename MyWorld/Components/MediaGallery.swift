@@ -19,6 +19,7 @@ struct MediaGallery: View {
     var allowPlayback = true
     var zoomable = false
     var homeInsets: HomeInsets?
+    var homeCover: HomeWindow.Cover?
     let doubleTap: () -> Void
 
     var body: some View {
@@ -57,11 +58,24 @@ struct MediaGallery: View {
     private func slide(_ item: Media, current: Bool) -> some View {
         let focused = active && current
         ZStack(alignment: .bottom) {
-            if item.kind != .image { MediaBackdrop(media: item) }
-            if !focused {
+            if item.kind != .image {
+                MediaBackdrop(media: item, load: homeInsets == nil || focused,
+                              width: homeInsets == nil ? .medium : .large)
+            }
+            // Keep one image view through focus changes. Inactive home pages are memory-only.
+            if item.kind == .image, homeInsets != nil {
+                RemoteImage(source: .photo(item.id), mode: .fit, blurredBackdrop: true,
+                            homeInsets: homeInsets, load: focused,
+                            mediaSize: CGSize(width: CGFloat(item.width), height: CGFloat(item.height)))
+                    .contentShape(Rectangle())
+                    .simultaneousGesture(TapGesture(count: 2).onEnded { _ in
+                        if focused { doubleTap() }
+                    })
+            } else if !focused {
                 if item.kind == .image || item.hasThumb {
                     RemoteImage(source: .thumbnail(item.id, .large), mode: .fit,
-                                blurredBackdrop: item.kind == .image, homeInsets: homeInsets)
+                                blurredBackdrop: item.kind == .image, homeInsets: homeInsets,
+                                load: homeInsets == nil)
                 }
             } else if item.kind == .image {
                 if zoomable {
@@ -74,7 +88,7 @@ struct MediaGallery: View {
                 }
             } else {
                 PlayerView(media: item, mayPlay: allowPlayback && scenePhase == .active, video: video,
-                           homeInsets: homeInsets,
+                           homeInsets: homeInsets, homeCover: homeCover,
                            doubleTap: doubleTap).id(item.id)
             }
             if let homeInsets, !focused || item.kind == .image {

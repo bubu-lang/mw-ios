@@ -82,6 +82,14 @@
 			isa = PBXBuildFile;
 			fileRef = A0000000000000000000002D /* ImagePipeline.swift */;
 		};
+		A000000000000000000000B4 /* ImageDiskCache.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A000000000000000000000B3 /* ImageDiskCache.swift */;
+		};
+		A000000000000000000000B2 /* FeedPlayback.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A000000000000000000000B1 /* FeedPlayback.swift */;
+		};
 		A00000000000000000000030 /* Keychain.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = A0000000000000000000002F /* Keychain.swift */;
@@ -165,6 +173,10 @@
 		A00000000000000000000059 /* FeedTests.swift in Sources */ = {
 			isa = PBXBuildFile;
 			fileRef = A00000000000000000000058 /* FeedTests.swift */;
+		};
+		A000000000000000000000B6 /* MediaLoadingTests.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A000000000000000000000B5 /* MediaLoadingTests.swift */;
 		};
 		A0000000000000000000005B /* RepositoryTests.swift in Sources */ = {
 			isa = PBXBuildFile;
@@ -319,6 +331,18 @@
 			path = ImagePipeline.swift;
 			sourceTree = "<group>";
 		};
+		A000000000000000000000B3 /* ImageDiskCache.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = ImageDiskCache.swift;
+			sourceTree = "<group>";
+		};
+		A000000000000000000000B1 /* FeedPlayback.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = FeedPlayback.swift;
+			sourceTree = "<group>";
+		};
 		A0000000000000000000002F /* Keychain.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -445,6 +469,12 @@
 			path = FeedTests.swift;
 			sourceTree = "<group>";
 		};
+		A000000000000000000000B5 /* MediaLoadingTests.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = MediaLoadingTests.swift;
+			sourceTree = "<group>";
+		};
 		A0000000000000000000005A /* RepositoryTests.swift */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -518,6 +548,8 @@
 			children = (
 				A0000000000000000000002B /* ArchiveClient.swift */,
 				A0000000000000000000002D /* ImagePipeline.swift */,
+				A000000000000000000000B3 /* ImageDiskCache.swift */,
+				A000000000000000000000B1 /* FeedPlayback.swift */,
 				A0000000000000000000002F /* Keychain.swift */,
 				A00000000000000000000031 /* LocalFiles.swift */,
 				A00000000000000000000033 /* SessionController.swift */,
@@ -566,6 +598,7 @@
 				A00000000000000000000054 /* ArchiveTests.swift */,
 				A00000000000000000000056 /* ClientTests.swift */,
 				A00000000000000000000058 /* FeedTests.swift */,
+				A000000000000000000000B5 /* MediaLoadingTests.swift */,
 				A0000000000000000000005A /* RepositoryTests.swift */,
 				A0000000000000000000005C /* SocialTests.swift */,
 			);
@@ -701,6 +734,8 @@
 				A0000000000000000000002A /* MyWorldApp.swift in Sources */,
 				A0000000000000000000002C /* ArchiveClient.swift in Sources */,
 				A0000000000000000000002E /* ImagePipeline.swift in Sources */,
+				A000000000000000000000B4 /* ImageDiskCache.swift in Sources */,
+				A000000000000000000000B2 /* FeedPlayback.swift in Sources */,
 				A00000000000000000000030 /* Keychain.swift in Sources */,
 				A00000000000000000000032 /* LocalFiles.swift in Sources */,
 				A00000000000000000000034 /* SessionController.swift in Sources */,
@@ -729,6 +764,7 @@
 				A00000000000000000000055 /* ArchiveTests.swift in Sources */,
 				A00000000000000000000057 /* ClientTests.swift in Sources */,
 				A00000000000000000000059 /* FeedTests.swift in Sources */,
+				A000000000000000000000B6 /* MediaLoadingTests.swift in Sources */,
 				A0000000000000000000005B /* RepositoryTests.swift in Sources */,
 				A0000000000000000000005D /* SocialTests.swift in Sources */,
 			);

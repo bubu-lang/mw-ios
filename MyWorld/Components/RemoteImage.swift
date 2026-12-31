@@ -1,5 +1,40 @@
 import SwiftUI
 
+struct ImageStages {
+    let source: ImageSource
+    let preview: ImageSource?
+
+    init(_ source: ImageSource, home: Bool) {
+        self.source = source
+        if home, case .photo(let id) = source { preview = .thumbnail(id, .large) }
+        else { preview = nil }
+    }
+
+    func shows(_ displayed: ImageSource?) -> Bool {
+        guard let displayed else { return false }
+        return displayed == source || displayed == preview
+    }
+
+    func accepts(_ incoming: ImageSource, replacing displayed: ImageSource?) -> Bool {
+        incoming == source || (incoming == preview && displayed != source)
+    }
+
+    func layoutSize(decoded: CGSize, media: CGSize?, replacing displayed: ImageSource?,
+                    previous: CGSize?) -> CGSize {
+        guard preview != nil else { return decoded }
+        // Thumbnail rounding must not move the foreground when the original arrives.
+        if shows(displayed), let previous { return previous }
+        guard let media, media.width > 0, media.height > 0,
+              media.width.isFinite, media.height.isFinite else { return decoded }
+        // ImageIO applies orientation before returning a bitmap.
+        if (media.width > media.height && decoded.width < decoded.height) ||
+            (media.width < media.height && decoded.width > decoded.height) {
+            return CGSize(width: media.height, height: media.width)
+        }
+        return media
+    }
+}
+
 @MainActor
 struct RemoteImage: View {
     @Environment(WorldStore.self) private var store
@@ -10,35 +45,58 @@ struct RemoteImage: View {
     var blurredBackdrop = false
     var homeInsets: HomeInsets?
     var onImageSize: ((CGSize) -> Void)?
-    @State private var bitmap: UIImage?
+    var load = true
+    var mediaSize: CGSize?
+    @State private var picture: Picture?
+    @State private var activeRequest: Request?
     @State private var failed = false
     @State private var attempt = 0
+
+    private struct Picture {
+        let source: ImageSource
+        let bitmap: UIImage
+        let layoutSize: CGSize
+    }
 
     private struct Request: Equatable {
         let source: ImageSource
         let attempt: Int
+        let load: Bool
+        let ready: Bool
     }
 
+    private var stages: ImageStages { ImageStages(source, home: homeInsets != nil) }
+
     var body: some View {
-        GeometryReader { proxy in
+        let key = Request(source: source, attempt: attempt, load: load,
+                          ready: !load && store.playback.ready == source)
+        return GeometryReader { proxy in
             ZStack {
-                if let bitmap {
+                if let picture, stages.shows(picture.source) {
+                    let bitmap = picture.bitmap
                     if blurredBackdrop {
                         BlurredImage(bitmap: bitmap)
                     }
                     if zoomable {
                         ZoomImage(image: bitmap)
                     } else if mode == .fit {
-                        let frame = MediaLayout.foreground(bitmap.size, in: proxy.size, insets: homeInsets)
+                        let frame = MediaLayout.foreground(picture.layoutSize, in: proxy.size, insets: homeInsets)
                         Image(uiImage: bitmap).resizable()
+                            .aspectRatio(contentMode: picture.source == stages.preview ? .fill : .fit)
                             .frame(width: frame.width, height: frame.height)
+                            .clipped()
                             .position(x: frame.midX, y: frame.midY)
                     } else {
                         Image(uiImage: bitmap)
                             .resizable().scaledToFill()
                             .frame(width: proxy.size.width, height: proxy.size.height)
                     }
-                } else if failed && !decorative {
+                } else if load && !decorative && !(failed && activeRequest == key) {
+                    ProgressView().tint(.white)
+                        .padding(7).background(.black.opacity(0.45), in: Circle())
+                }
+                // If only the original failed, leave the preview visible behind the retry.
+                if failed && activeRequest == key && !decorative {
                     if case .photo = source {
                         Button { attempt += 1 } label: {
                             Label("重新加载图片", systemImage: "arrow.clockwise")
@@ -59,9 +117,6 @@ struct RemoteImage: View {
                         .padding(8).background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 10))
                         .accessibilityLabel("缩略图未加载，下拉刷新重试")
                     }
-                } else if !decorative {
-                    ProgressView().tint(.white)
-                        .padding(7).background(.black.opacity(0.45), in: Circle())
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
@@ -70,19 +125,50 @@ struct RemoteImage: View {
         .onChange(of: store.revision) { _, _ in
             if failed { attempt += 1 }
         }
-        .onDisappear { bitmap = nil }
-        .task(id: Request(source: source, attempt: attempt)) {
-            bitmap = nil
+        .task(id: key) {
+            guard !Task.isCancelled else { return }
+            activeRequest = key
             failed = false
-            do {
-                let image = try await store.images.image(for: source)
-                try Task.checkCancellation()
-                bitmap = image
-                onImageSize?(image.size)
-            } catch {
-                if !Task.isCancelled { failed = true }
+            if picture?.source == source {
+                if load { await store.images.recordAccess(source) }
+                return
             }
+            if !load {
+                if let image = await store.images.cached(source) { show(image, source, key) }
+                return
+            }
+            let success: Bool
+            if let preview = stages.preview, picture?.source != preview,
+               !(await store.images.hasOriginal(source)) {
+                // Race cold requests so a slow thumbnail never delays the original.
+                async let small = fetch(preview, key)
+                success = await fetch(source, key)
+                if !success { _ = await small }
+            } else {
+                success = await fetch(source, key)
+            }
+            guard !Task.isCancelled, activeRequest == key else { return }
+            failed = !success
         }
+    }
+
+    private func fetch(_ candidate: ImageSource, _ key: Request) async -> Bool {
+        do {
+            let image = try await store.images.image(for: candidate)
+            show(image, candidate, key)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func show(_ image: UIImage, _ candidate: ImageSource, _ key: Request) {
+        guard !Task.isCancelled, activeRequest == key,
+              stages.accepts(candidate, replacing: picture?.source) else { return }
+        let size = stages.layoutSize(decoded: image.size, media: mediaSize,
+                                     replacing: picture?.source, previous: picture?.layoutSize)
+        picture = Picture(source: candidate, bitmap: image, layoutSize: size)
+        onImageSize?(image.size)
     }
 }
 
@@ -112,12 +198,14 @@ struct BlurredImage: View {
 @MainActor
 struct MediaBackdrop: View {
     let media: Media
+    var load = true
+    var width: ImageSource.Width = .medium
 
     var body: some View {
         Color.black.overlay {
             if media.hasThumb {
-                RemoteImage(source: .thumbnail(media.id, .medium),
-                            mode: .fill, decorative: true)
+                RemoteImage(source: .thumbnail(media.id, width),
+                            mode: .fill, decorative: true, load: load)
                     .softenedBackdrop()
             } else {
                 LinearGradient(colors: [.ocean.opacity(0.5), .black], startPoint: .top, endPoint: .bottom)

@@ -3,8 +3,10 @@ import SwiftUI
 @MainActor
 struct HomeView: View {
     @Environment(WorldStore.self) private var store
+    @Environment(\.scenePhase) private var scenePhase
     let selected: Bool
     @State private var following = false
+    @State private var feedID = UUID()
     @State private var position: String?
     @State private var visible = false
 
@@ -36,14 +38,20 @@ struct HomeView: View {
     }
 
     private func pages(_ posts: [Post], trigger: PageTrigger, size: CGSize, insets: HomeInsets) -> some View {
-        ScrollView(.vertical) {
+        let owner = feedID
+        let revision = store.revision
+        let window = HomeWindow(posts, position: position, following: following, revision: revision)
+        let allowed = selected && visible && scenePhase == .active && !store.refreshing
+        let preload = allowed && !store.playback.buffering ? window : nil
+        return ScrollView(.vertical) {
             LazyVStack(spacing: 0) {
                 if posts.isEmpty {
                     empty.frame(width: size.width, height: size.height)
                 }
                 ForEach(posts) { post in
-                    let focused = post.id == (position ?? posts.first?.id)
-                    HomeCard(post: post, insets: insets, active: selected && visible && focused)
+                    let focused = post.id == window?.focus.postID
+                    HomeCard(post: post, insets: insets, active: selected && visible && focused,
+                             cover: focused ? window?.focus : nil)
                     .frame(width: size.width, height: size.height)
                     .id(post.id)
                     .onAppear { trigger.appeared(post.id) }
@@ -53,11 +61,21 @@ struct HomeView: View {
         }
         .contentMargins(.all, 0, for: .scrollContent)
         .scrollTargetBehavior(.paging)
-        .scrollPosition(id: $position, anchor: .center)
+        .scrollPosition(id: Binding<String?>(get: { position }, set: { value in
+            // A transient nil during paging must not switch playback back to the first card.
+            if owner == feedID, revision == store.revision, let value,
+               posts.contains(where: { $0.id == value }) { position = value }
+        }), anchor: .center)
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.always)
         .refreshable { await store.refresh() }
-        .onChange(of: posts.map(\.id)) { _, keys in
+        .onChange(of: preload, initial: true) { _, target in
+            guard owner == feedID else { return }
+            store.playback.schedule(target, owner: owner, client: store.client, images: store.images)
+        }
+        .onDisappear { store.playback.discard(owner: owner) }
+        .onChange(of: posts.map(\.id), initial: true) { _, keys in
+            guard owner == feedID else { return }
             if let position, !keys.contains(position) { self.position = keys.first }
         }
     }
@@ -67,6 +85,8 @@ struct HomeView: View {
             ForEach([false, true], id: \.self) { value in
                 Button {
                     guard following != value else { return }
+                    store.playback.discard(owner: feedID)
+                    feedID = UUID()
                     position = nil
                     following = value
                 } label: {
@@ -127,6 +147,7 @@ private struct HomeCard: View {
     let post: Post
     let insets: HomeInsets
     let active: Bool
+    let cover: HomeWindow.Cover?
     @State private var video = VideoSource()
     @State private var selectedID: Int?
     @State private var burst = 0
@@ -134,7 +155,7 @@ private struct HomeCard: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             MediaGallery(post: post, active: active, video: video, selectedID: $selectedID,
-                         homeInsets: insets, doubleTap: like)
+                         homeInsets: insets, homeCover: cover, doubleTap: like)
             HStack(alignment: .bottom, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
                     NavigationLink(value: Route.account(post.topicID)) {
